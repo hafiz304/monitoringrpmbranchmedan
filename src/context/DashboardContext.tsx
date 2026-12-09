@@ -1,6 +1,12 @@
-import React, { createContext, useContext, useState, useMemo } from 'react';
-import { RPMData, FilterState, ActiveTab, StoreItem, ProductItem } from '../types';
+import React, { createContext, useContext, useState, useMemo, useEffect, useCallback } from 'react';
+import { RPMData, FilterState, ActiveTab, StoreItem, ProductItem, DataVersionRecord, VersionManifest } from '../types';
 import rawDefaultData from '../data/defaultData.json';
+import {
+  getVersionHistoryUrl,
+  getSaveVersionUrl,
+  getSaveVersionFileUrl,
+  getRestoreVersionUrl,
+} from '../config/api';
 
 export const DATA_MGMT_PASSWORD = '0215026476';
 
@@ -24,6 +30,19 @@ interface DashboardContextType {
   resetFilters: () => void;
   updateData: (newData: RPMData) => void;
   
+  // Version History State & Actions
+  manifest: VersionManifest | null;
+  activeVersion: DataVersionRecord | null;
+  isLoadingVersion: boolean;
+  fetchVersionHistory: () => Promise<VersionManifest | null>;
+  saveNewVersion: (
+    parsedData: RPMData,
+    file: File,
+    adminNotes?: string,
+    uploadedBy?: { name: string; role?: string; branch?: string }
+  ) => Promise<{ success: boolean; error?: string; deploy?: any; versionId?: string }>;
+  restoreVersion: (versionId: string) => Promise<{ success: boolean; error?: string; deploy?: any }>;
+
   // Computed & Filtered
   filteredStores: StoreItem[];
   filteredProducts: ProductItem[];
@@ -50,6 +69,10 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [selectedBrand, setSelectedBrand] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   
+  // Version History State
+  const [manifest, setManifest] = useState<VersionManifest | null>(null);
+  const [isLoadingVersion, setIsLoadingVersion] = useState<boolean>(false);
+
   // Data Management Security Lock State
   const [isDataMgmtUnlocked, setIsDataMgmtUnlocked] = useState<boolean>(() => {
     try {
@@ -59,6 +82,181 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   });
   const [isDataMgmtModalOpen, setIsDataMgmtModalOpen] = useState<boolean>(false);
+
+  // Fetch Version History & Sync Active Dataset from Supabase
+  const fetchVersionHistory = useCallback(async (): Promise<VersionManifest | null> => {
+    setIsLoadingVersion(true);
+    try {
+      const res = await fetch(getVersionHistoryUrl(), {
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.manifest) {
+          setManifest(json.manifest);
+          if (json.activeData && json.activeData.stores && json.activeData.stores.length > 0) {
+            setData(json.activeData);
+          }
+          return json.manifest;
+        }
+      }
+    } catch (err) {
+      console.warn('Could not fetch version history from Supabase rpm-api, fallback to default:', err);
+    } finally {
+      setIsLoadingVersion(false);
+    }
+    return null;
+  }, []);
+
+  // Initial load
+  useEffect(() => {
+    fetchVersionHistory();
+  }, [fetchVersionHistory]);
+
+  const activeVersion = useMemo(() => {
+    if (!manifest || !manifest.versions || manifest.versions.length === 0) return null;
+    return manifest.versions.find((v) => v.id === manifest.activeVersionId) || manifest.versions[0];
+  }, [manifest]);
+
+  // Save new uploaded version (Archive + Set Active + Trigger Deploy)
+  const saveNewVersion = async (
+    parsedData: RPMData,
+    file: File,
+    adminNotes?: string,
+    uploadedBy?: { name: string; role?: string; branch?: string }
+  ): Promise<{ success: boolean; error?: string; deploy?: any; versionId?: string }> => {
+    try {
+      // 1. Save parsed RPM JSON & manifest to Supabase (without large base64 Excel to stay well below 6MB limit)
+      const res = await fetch(getSaveVersionUrl(), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          password: DATA_MGMT_PASSWORD,
+          data: parsedData,
+          fileName: file.name,
+          fileSize: file.size,
+          uploadedBy: uploadedBy || {
+            name: 'Administrator',
+            role: 'Retail Analyst',
+            branch: 'Alfamidi Branch Medan',
+          },
+          notes: adminNotes,
+        }),
+      });
+
+      const rawText = await res.text();
+      let json: any = {};
+      try {
+        json = JSON.parse(rawText);
+      } catch {
+        return {
+          success: false,
+          error: `Server mengembalikan respons non-JSON (HTTP ${res.status}): ${rawText.slice(0, 150)}`,
+        };
+      }
+
+      if (!res.ok || !json.success) {
+        return {
+          success: false,
+          error: json.error || 'Gagal menyimpan versi data baru ke backend.',
+        };
+      }
+
+      // 2. Upload original Excel binary separately to Supabase Storage
+      if (json.versionId && file.size <= 5.5 * 1024 * 1024) {
+        try {
+          const fileRes = await fetch(
+            getSaveVersionFileUrl(json.versionId, file.name),
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/octet-stream',
+                'x-admin-password': DATA_MGMT_PASSWORD,
+              },
+              body: file,
+            }
+          );
+          if (!fileRes.ok) {
+            console.warn('Warning: gagal mengarsipkan file biner Excel asli:', await fileRes.text());
+          }
+        } catch (fileErr) {
+          console.warn('Warning: gagal mengunggah file biner Excel asli:', fileErr);
+        }
+      }
+
+      // 3. Update local state & re-sync with server
+      setData(parsedData);
+      resetFilters();
+      if (json.manifest) {
+        setManifest(json.manifest);
+      } else {
+        await fetchVersionHistory();
+      }
+
+      return {
+        success: true,
+        versionId: json.versionId,
+        deploy: json.deploy,
+      };
+    } catch (err: any) {
+      console.error('Error saving new version:', err);
+      return {
+        success: false,
+        error: `Terjadi kesalahan teknis: ${err.message}`,
+      };
+    }
+  };
+
+  // Restore historical version
+  const restoreVersion = async (
+    versionId: string
+  ): Promise<{ success: boolean; error?: string; deploy?: any }> => {
+    try {
+      const res = await fetch(getRestoreVersionUrl(), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          password: DATA_MGMT_PASSWORD,
+          versionId,
+        }),
+      });
+
+      const json = await res.json();
+
+      if (!res.ok || !json.success) {
+        return {
+          success: false,
+          error: json.error || 'Gagal memulihkan versi data.',
+        };
+      }
+
+      // Update active data in memory
+      if (json.activeData) {
+        setData(json.activeData);
+        resetFilters();
+      }
+      if (json.manifest) {
+        setManifest(json.manifest);
+      } else {
+        await fetchVersionHistory();
+      }
+
+      return {
+        success: true,
+        deploy: json.deploy,
+      };
+    } catch (err: any) {
+      console.error('Error restoring version:', err);
+      return {
+        success: false,
+        error: `Terjadi kesalahan saat memulihkan versi: ${err.message}`,
+      };
+    }
+  };
 
   const unlockDataMgmt = (password: string): boolean => {
     if (password.trim() === DATA_MGMT_PASSWORD) {
@@ -183,6 +381,12 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setSelectedBrand,
         resetFilters,
         updateData,
+        manifest,
+        activeVersion,
+        isLoadingVersion,
+        fetchVersionHistory,
+        saveNewVersion,
+        restoreVersion,
         filteredStores,
         filteredProducts,
         amOptions,

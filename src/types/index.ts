@@ -282,3 +282,36 @@ export type ActiveTab =
   | 'product'
   | 'insights'
   | 'datamgmt';
+
+export interface DataVersionRecord {
+  id: string;
+  fileName: string;
+  fileSize?: number;
+  uploadedAt: string;
+  uploadedBy: {
+    name: string;
+    role?: string;
+    branch?: string;
+  };
+  summary: {
+    period: string;
+    salesPeriod?: string;
+    stockDate?: string;
+    hariKe: number;
+    timeFactor: number;
+    totalStores: number;
+    totalProducts: number;
+    brandCount: number;
+    brands: string[];
+    totalNetSales?: number;
+    totalQtySales?: number;
+  };
+  status: 'active' | 'archived';
+  notes?: string;
+}
+
+export interface VersionManifest {
+  activeVersionId: string;
+  lastUpdated: string;
+  versions: DataVersionRecord[];
+}

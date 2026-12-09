@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Local & Netlify state
+.netlify/
+supabase/.temp/
+.env
+.env.local
+.env.*.local
+
+# Editor & OS files
+.vscode/
+.DS_Store
+Thumbs.db
+*.log

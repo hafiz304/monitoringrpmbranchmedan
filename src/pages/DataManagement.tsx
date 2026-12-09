@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
 import { useDashboard } from '../context/DashboardContext';
+import { useAuth } from '../context/AuthContext';
 import { parseExcelWorkbook, EXPECTED_SHEETS } from '../utils/excelParser';
 import { exportDashboardPDF, exportCleanedExcel } from '../utils/exportUtils';
-import { formatNumber, formatRupiah } from '../utils/formatters';
+import { formatNumber } from '../utils/formatters';
+import { HistoricalDataPreviewModal } from '../components/HistoricalDataPreviewModal';
+import { getPreviewVersionUrl, getDownloadArchiveUrl } from '../config/api';
+import { DataVersionRecord, RPMData } from '../types';
 import {
   Upload,
   FileSpreadsheet,
@@ -12,21 +16,42 @@ import {
   FileText,
   RefreshCw,
   Database,
-  Calendar,
   Layers,
-  FileCheck,
   AlertCircle,
   Lock,
   ShieldAlert,
   ShieldCheck,
   KeyRound,
   Eye,
-  EyeOff
+  EyeOff,
+  History,
+  RotateCcw,
+  Clock,
+  HardDrive,
+  User,
+  Sparkles,
+  ArrowRight,
+  ExternalLink
 } from 'lucide-react';
 
 export const DataManagement: React.FC = () => {
-  const { data, updateData, isDataMgmtUnlocked, unlockDataMgmt, lockDataMgmt } = useDashboard();
+  const {
+    data,
+    isDataMgmtUnlocked,
+    unlockDataMgmt,
+    lockDataMgmt,
+    manifest,
+    activeVersion,
+    fetchVersionHistory,
+    saveNewVersion,
+    restoreVersion,
+  } = useDashboard();
+  const { user } = useAuth();
+
   const [isProcessing, setIsProcessing] = useState(false);
+  const [processingStep, setProcessingStep] = useState<
+    'idle' | 'parsing' | 'saving' | 'deploying' | 'done'
+  >('idle');
   const [pagePassword, setPagePassword] = useState('');
   const [showPagePassword, setShowPagePassword] = useState(false);
   const [pagePasswordError, setPagePasswordError] = useState<string | null>(null);
@@ -34,13 +59,18 @@ export const DataManagement: React.FC = () => {
     type: 'success' | 'error' | 'warning';
     text: string;
     details?: string[];
+    deployInfo?: string;
   } | null>(null);
-  const [previewStats, setPreviewStats] = useState<{
-    sheetCount: number;
-    storesCount: number;
-    productsCount: number;
-    filename: string;
-  } | null>(null);
+
+  // Historical Preview Modal states
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [previewRecord, setPreviewRecord] = useState<DataVersionRecord | null>(null);
+  const [previewData, setPreviewData] = useState<RPMData | null>(null);
+  const [isLoadingPreview, setIsLoadingPreview] = useState(false);
+
+  // Restore states
+  const [confirmRestoreId, setConfirmRestoreId] = useState<string | null>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
 
   const handleUnlockPage = (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,45 +167,135 @@ export const DataManagement: React.FC = () => {
     if (!file) return;
 
     setIsProcessing(true);
+    setProcessingStep('parsing');
     setUploadMessage(null);
 
     try {
+      // Step 1: Validate Excel with SheetJS
       const result = await parseExcelWorkbook(file);
 
       if (!result.success || !result.data) {
         setUploadMessage({
           type: 'error',
-          text: 'Gagal memproses file Excel. Pastikan file memiliki sheet yang sesuai format RPM Alfamidi.',
+          text: 'Validasi Excel Gagal! Pastikan file memiliki struktur sheet sesuai format monitoring RPM Alfamidi.',
           details: result.warnings,
         });
         setIsProcessing(false);
+        setProcessingStep('idle');
         return;
       }
 
-      setPreviewStats({
-        sheetCount: result.sheetStatus.filter((s) => s.found).length,
-        storesCount: result.data.stores.length,
-        productsCount: result.data.products.length,
-        filename: file.name,
-      });
+      // Step 2 & 3: Save to Version History & Set as Active Data via Backend
+      setProcessingStep('saving');
+      const uploader = user
+        ? { name: user.name, role: user.role, branch: 'Medan' }
+        : { name: 'Admin RPM', role: 'RPM Administrator', branch: 'Medan' };
 
-      // Update data state
-      updateData(result.data);
+      const saveRes = await saveNewVersion(result.data, file, undefined, uploader);
+
+      if (!saveRes.success) {
+        setUploadMessage({
+          type: 'error',
+          text: `Gagal menyimpan versi data baru: ${saveRes.error || 'Terjadi kesalahan pada backend storage.'}`,
+        });
+        setIsProcessing(false);
+        setProcessingStep('idle');
+        return;
+      }
+
+      setProcessingStep('deploying');
+
+      // Refresh version list
+      await fetchVersionHistory();
+
+      setProcessingStep('done');
+
+      let deployNote = 'Proses deploy otomatis Netlify dimulai.';
+      if (saveRes.deploy?.triggered) {
+        deployNote = `Netlify Build Hook berhasil dipicu (Status HTTP: ${saveRes.deploy.status || 200}). Website publik akan diperbarui dalam 1-2 menit.`;
+      } else if (saveRes.deploy?.message) {
+        deployNote = saveRes.deploy.message;
+      }
 
       setUploadMessage({
-        type: result.warnings.length > 0 ? 'warning' : 'success',
-        text: `Berhasil mengimpor dan memperbarui data dari "${file.name}"! Seluruh dashboard sekarang menggunakan dataset terbaru.`,
+        type: 'success',
+        text: `Data baru dari "${file.name}" berhasil divalidasi, diarsipkan secara permanen (ID: ${saveRes.versionId}), dan diaktifkan sebagai dataset publik utama!`,
+        deployInfo: deployNote,
         details: result.warnings.length > 0 ? result.warnings : undefined,
       });
     } catch (err: any) {
       setUploadMessage({
         type: 'error',
-        text: `Terjadi kesalahan teknis saat membaca file: ${err.message || 'Error tidak diketahui'}`,
+        text: `Terjadi kesalahan saat memproses file: ${err.message || 'Error tidak diketahui'}`,
       });
     } finally {
       setIsProcessing(false);
+      setTimeout(() => setProcessingStep('idle'), 3000);
+      e.target.value = '';
     }
   };
+
+  const handleOpenPreview = async (record: DataVersionRecord) => {
+    setPreviewRecord(record);
+    setIsLoadingPreview(true);
+    setIsPreviewOpen(true);
+    setPreviewData(null);
+
+    try {
+      // If it's the active version, we can quickly use the active context data
+      if (record.id === manifest?.activeVersionId && data) {
+        setPreviewData(data);
+        setIsLoadingPreview(false);
+        return;
+      }
+
+      const res = await fetch(getPreviewVersionUrl(record.id));
+      const json = await res.json();
+      if (json.success && json.versionData) {
+        setPreviewData(json.versionData);
+      } else {
+        throw new Error(json.error || 'Gagal memuat pratinjau data');
+      }
+    } catch (err: any) {
+      console.error('Error fetching preview data:', err);
+      // Fallback: if error, use current dataset for preview
+      setPreviewData(data);
+    } finally {
+      setIsLoadingPreview(false);
+    }
+  };
+
+  const handleRestore = async (versionId: string) => {
+    setIsRestoring(true);
+    try {
+      const res = await restoreVersion(versionId);
+      if (res.success) {
+        setConfirmRestoreId(null);
+        setIsPreviewOpen(false);
+        setUploadMessage({
+          type: 'success',
+          text: `Versi data "${versionId}" berhasil dipulihkan menjadi dataset aktif publik!`,
+          deployInfo: res.deploy?.triggered
+            ? 'Netlify Build Hook berhasil dipicu untuk memperbarui website publik.'
+            : res.deploy?.message || 'Data aktif berhasil diperbarui.',
+        });
+      } else {
+        setUploadMessage({
+          type: 'error',
+          text: `Gagal memulihkan versi data: ${res.error || 'Terjadi kesalahan sistem.'}`,
+        });
+      }
+    } catch (err: any) {
+      setUploadMessage({
+        type: 'error',
+        text: `Kesalahan saat memulihkan versi data: ${err.message}`,
+      });
+    } finally {
+      setIsRestoring(false);
+    }
+  };
+
+  const versionsList = manifest?.versions || [];
 
   return (
     <div className="space-y-6">
@@ -184,14 +304,14 @@ export const DataManagement: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-              Data Management & Excel File Ingestion
+              Data Management & Version History
             </h1>
             <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Akses Terotorisasi
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Kelola file sumber Excel, unggah dataset monitoring periode berikutnya, validasi kelengkapan sheet, dan ekspor laporan
+            Unggah file Excel monitoring baru, kelola arsip riwayat versi data permanen, pratinjau data masa lalu, dan pulihkan dataset kapan saja
           </p>
         </div>
 
@@ -207,14 +327,15 @@ export const DataManagement: React.FC = () => {
 
       {/* Upload Zone Card */}
       <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs">
-        <h2 className="text-sm font-bold text-slate-800 mb-2 flex items-center gap-2">
+        <h2 className="text-sm font-bold text-slate-800 mb-1 flex items-center gap-2">
           <Upload className="w-4 h-4 text-alfamidi-red" />
-          Unggah File Excel Monitoring RPM (.xlsx / .xls)
+          Unggah File Excel Monitoring RPM Baru (.xlsx / .xls)
         </h2>
         <p className="text-xs text-slate-500 mb-4">
-          Sistem akan secara dinamis membaca, memetakan, memvalidasi 18 sheet operasional, dan menghitung ulang seluruh KPI di dashboard secara instan.
+          Upload file Excel baru untuk <strong>menggantikan data aktif</strong> saat ini. File asli dan data parsing otomatis diarsipkan secara permanen tanpa menghapus riwayat sebelumnya.
         </p>
 
+        {/* Drag & Drop Area */}
         <div className="border-2 border-dashed border-slate-200 hover:border-alfamidi-red rounded-2xl p-8 text-center bg-slate-50/50 hover:bg-red-50/20 transition-all relative">
           <input
             type="file"
@@ -233,14 +354,74 @@ export const DataManagement: React.FC = () => {
             </div>
             <div>
               <p className="text-sm font-bold text-slate-800">
-                {isProcessing ? 'Sedang Membaca & Memproses Data...' : 'Klik atau Tarik File Excel ke Sini'}
+                {isProcessing ? 'Sedang Memproses Data & Menyimpan ke Server...' : 'Klik atau Tarik File Excel ke Sini'}
               </p>
               <p className="text-xs text-slate-500 mt-0.5">
-                Format yang didukung: .xlsx, .xls • Contoh: "11 Monitoring RPM 02 - 08 NOV 2026.xlsx"
+                Format didukung: .xlsx, .xls • Contoh: "11 Monitoring RPM 02 - 08 NOV 2026.xlsx"
               </p>
             </div>
           </div>
         </div>
+
+        {/* Live Multi-Step Ingestion Progress Stepper */}
+        {isProcessing && (
+          <div className="mt-4 p-4 rounded-xl border border-blue-200 bg-blue-50/70 animate-in fade-in duration-200">
+            <p className="text-xs font-bold text-blue-900 mb-3 flex items-center gap-2">
+              <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
+              Tahapan Otomatisasi Pemrosesan Data:
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-[11px]">
+              <div
+                className={`p-2 rounded-lg border flex items-center gap-2 ${
+                  processingStep === 'parsing'
+                    ? 'bg-blue-100/80 border-blue-300 text-blue-900 font-bold'
+                    : 'bg-white border-slate-200 text-slate-600'
+                }`}
+              >
+                <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] flex items-center justify-center font-bold shrink-0">
+                  1
+                </span>
+                <span className="truncate">Validasi Excel (SheetJS)</span>
+              </div>
+              <div
+                className={`p-2 rounded-lg border flex items-center gap-2 ${
+                  processingStep === 'saving'
+                    ? 'bg-blue-100/80 border-blue-300 text-blue-900 font-bold'
+                    : 'bg-white border-slate-200 text-slate-600'
+                }`}
+              >
+                <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] flex items-center justify-center font-bold shrink-0">
+                  2
+                </span>
+                <span className="truncate">Arsipkan ke Netlify Blobs</span>
+              </div>
+              <div
+                className={`p-2 rounded-lg border flex items-center gap-2 ${
+                  processingStep === 'saving'
+                    ? 'bg-blue-100/80 border-blue-300 text-blue-900 font-bold'
+                    : 'bg-white border-slate-200 text-slate-600'
+                }`}
+              >
+                <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] flex items-center justify-center font-bold shrink-0">
+                  3
+                </span>
+                <span className="truncate">Perbarui active.json</span>
+              </div>
+              <div
+                className={`p-2 rounded-lg border flex items-center gap-2 ${
+                  processingStep === 'deploying'
+                    ? 'bg-blue-100/80 border-blue-300 text-blue-900 font-bold'
+                    : 'bg-white border-slate-200 text-slate-600'
+                }`}
+              >
+                <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] flex items-center justify-center font-bold shrink-0">
+                  4
+                </span>
+                <span className="truncate">Pemicu Netlify Deploy</span>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Upload Status Banner */}
         {uploadMessage && (
@@ -253,7 +434,7 @@ export const DataManagement: React.FC = () => {
                 : 'bg-rose-50 border-rose-200 text-rose-900'
             }`}
           >
-            <div className="flex items-start gap-2">
+            <div className="flex items-start gap-2.5">
               {uploadMessage.type === 'success' ? (
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               ) : uploadMessage.type === 'warning' ? (
@@ -263,8 +444,14 @@ export const DataManagement: React.FC = () => {
               )}
               <div className="space-y-1">
                 <p className="font-bold">{uploadMessage.text}</p>
+                {uploadMessage.deployInfo && (
+                  <p className="text-[11px] text-emerald-800 font-medium bg-emerald-100/60 p-2 rounded-lg border border-emerald-200/60 flex items-center gap-1.5 mt-1">
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>{uploadMessage.deployInfo}</span>
+                  </p>
+                )}
                 {uploadMessage.details && (
-                  <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-slate-600">
+                  <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-slate-600 mt-1">
                     {uploadMessage.details.map((d, i) => (
                       <li key={i}>{d}</li>
                     ))}
@@ -276,26 +463,236 @@ export const DataManagement: React.FC = () => {
         )}
       </div>
 
+      {/* SECTION B: DATA VERSION HISTORY (RIWAYAT VERSI DATA) */}
+      <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <History className="w-5 h-5 text-alfamidi-red" />
+              <h2 className="text-base font-bold text-slate-900">
+                Riwayat Versi Data RPM (Data Version History)
+              </h2>
+              <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                {versionsList.length} Versi Tersimpan
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Seluruh riwayat upload tersimpan secara permanen. Anda dapat meninjau data historis atau memulihkan dataset lama kapan saja.
+            </p>
+          </div>
+
+          <button
+            onClick={() => fetchVersionHistory()}
+            className="self-start sm:self-center px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="Muat ulang daftar riwayat versi"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+            <span>Segarkan Riwayat</span>
+          </button>
+        </div>
+
+        {/* Confirmation Banner for Restore */}
+        {confirmRestoreId && (
+          <div className="mb-4 p-4 rounded-xl border border-amber-300 bg-amber-50/90 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="text-xs">
+                <p className="font-bold text-sm text-amber-900">
+                  Konfirmasi Pemulihan Versi Data
+                </p>
+                <p className="text-amber-800 mt-0.5">
+                  Apakah Anda yakin ingin memulihkan versi{' '}
+                  <span className="font-mono font-bold bg-white/70 px-1 rounded">{confirmRestoreId}</span>{' '}
+                  menjadi data aktif publik? Website publik akan otomatis memicu deploy ulang ke versi ini.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              <button
+                onClick={() => setConfirmRestoreId(null)}
+                disabled={isRestoring}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                onClick={() => handleRestore(confirmRestoreId)}
+                disabled={isRestoring}
+                className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isRestoring ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <RotateCcw className="w-3.5 h-3.5" />
+                )}
+                <span>{isRestoring ? 'Memulihkan...' : 'Ya, Pulihkan Versi'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Versions Table / Card List */}
+        <div className="overflow-x-auto border border-slate-200 rounded-xl">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold">
+              <tr>
+                <th className="py-3 px-3.5">Status</th>
+                <th className="py-3 px-3.5">ID Versi &amp; Nama File Excel</th>
+                <th className="py-3 px-3.5">Waktu Upload</th>
+                <th className="py-3 px-3.5">Diunggah Oleh</th>
+                <th className="py-3 px-3.5">Cakupan Data</th>
+                <th className="py-3 px-3.5 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {versionsList.map((ver) => {
+                const isActive = ver.status === 'active' || ver.id === manifest?.activeVersionId;
+                return (
+                  <tr
+                    key={ver.id}
+                    className={`transition-colors ${
+                      isActive ? 'bg-emerald-50/40 hover:bg-emerald-50/60' : 'hover:bg-slate-50/70'
+                    }`}
+                  >
+                    {/* Status Badge */}
+                    <td className="py-3 px-3.5">
+                      {isActive ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-xs">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                          DATA AKTIF
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                          <HardDrive className="w-3 h-3 text-slate-500" />
+                          ARSIP
+                        </span>
+                      )}
+                    </td>
+
+                    {/* Version ID & File Name */}
+                    <td className="py-3 px-3.5">
+                      <div className="flex flex-col">
+                        <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                          <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span className="truncate max-w-[220px] sm:max-w-[280px]" title={ver.fileName}>
+                            {ver.fileName}
+                          </span>
+                        </span>
+                        <span className="font-mono text-[10px] text-slate-400 mt-0.5">
+                          ID: {ver.id}
+                        </span>
+                      </div>
+                    </td>
+
+                    {/* Upload Timestamp */}
+                    <td className="py-3 px-3.5 text-slate-600">
+                      <div className="flex items-center gap-1 text-[11px]">
+                        <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                        <span>{new Date(ver.uploadedAt).toLocaleDateString('id-ID')}</span>
+                        <span className="text-slate-400 font-mono text-[10px]">
+                          {new Date(ver.uploadedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                    </td>
+
+                    {/* Uploader Info */}
+                    <td className="py-3 px-3.5 text-slate-600">
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-5 h-5 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500 text-[9px] font-bold">
+                          <User className="w-3 h-3" />
+                        </div>
+                        <span className="font-medium text-slate-800">{ver.uploadedBy?.name || 'Admin RPM'}</span>
+                      </div>
+                    </td>
+
+                    {/* Summary Counts */}
+                    <td className="py-3 px-3.5 text-slate-600">
+                      <div className="flex flex-wrap gap-1 text-[10px]">
+                        <span className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-medium">
+                          {ver.summary.totalStores} Toko
+                        </span>
+                        <span className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-medium">
+                          {ver.summary.brandCount} Brand
+                        </span>
+                        <span className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-medium">
+                          {ver.summary.totalProducts} PLU
+                        </span>
+                      </div>
+                    </td>
+
+                    {/* Actions */}
+                    <td className="py-3 px-3.5">
+                      <div className="flex items-center justify-center gap-1.5">
+                        {/* Preview Button */}
+                        <button
+                          onClick={() => handleOpenPreview(ver)}
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
+                          title="Lihat Pratinjau Dataset Historis"
+                        >
+                          <Eye className="w-3 h-3 text-blue-600" />
+                          <span>Pratinjau</span>
+                        </button>
+
+                        {/* Download Original Excel Button */}
+                        <a
+                          href={getDownloadArchiveUrl(ver.id)}
+                          download={ver.fileName}
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
+                          title="Unduh File Excel Asli dari Arsip"
+                        >
+                          <Download className="w-3 h-3 text-emerald-600" />
+                          <span>Unduh</span>
+                        </a>
+
+                        {/* Restore Button */}
+                        {!isActive ? (
+                          <button
+                            onClick={() => setConfirmRestoreId(ver.id)}
+                            className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px] flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
+                            title="Pulihkan versi ini menjadi data aktif publik"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Pulihkan</span>
+                          </button>
+                        ) : (
+                          <span className="px-2 py-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 rounded">
+                            Sedang Aktif
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       {/* Export & Download Actions */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Download Original File */}
+        {/* Download Current File */}
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
           <div>
             <div className="w-9 h-9 rounded-lg bg-red-50 text-alfamidi-red flex items-center justify-center mb-3">
               <Download className="w-4 h-4" />
             </div>
-            <h3 className="text-sm font-bold text-slate-800">Download File Asli Excel</h3>
+            <h3 className="text-sm font-bold text-slate-800">Download File Excel Aktif</h3>
             <p className="text-xs text-slate-500 mt-1">
-              Unduh salinan asli file data primer: <em>11 Monitoring RPM 02 - 08 NOV 2026.xlsx</em> (3.2 MB).
+              Unduh salinan asli file data yang sedang aktif di website publik saat ini.
             </p>
           </div>
           <a
-            href="/11 Monitoring RPM 02 - 08 NOV 2026.xlsx"
-            download="11 Monitoring RPM 02 - 08 NOV 2026.xlsx"
+            href={
+              activeVersion?.id
+                ? getDownloadArchiveUrl(activeVersion.id)
+                : '/11 Monitoring RPM 02 - 08 NOV 2026.xlsx'
+            }
+            download={activeVersion?.fileName || '11 Monitoring RPM 02 - 08 NOV 2026.xlsx'}
             className="mt-4 flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg bg-alfamidi-red hover:bg-red-700 text-white font-semibold text-xs shadow-xs transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Unduh File Excel Sumber</span>
+            <span>Unduh File Excel Aktif</span>
           </a>
         </div>
 
@@ -406,6 +803,17 @@ export const DataManagement: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Historical Preview Modal */}
+      <HistoricalDataPreviewModal
+        isOpen={isPreviewOpen}
+        onClose={() => setIsPreviewOpen(false)}
+        record={previewRecord}
+        versionData={previewData}
+        isActiveVersion={previewRecord?.id === manifest?.activeVersionId}
+        onRestore={handleRestore}
+        isRestoring={isRestoring}
+      />
     </div>
   );
 };
