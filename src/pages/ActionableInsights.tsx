@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useDashboard } from '../context/DashboardContext';
 import { formatRupiah, formatNumber, formatPercent } from '../utils/formatters';
+import { computeDynamicAmRanking } from '../utils/amRanking';
 import {
   Lightbulb,
   AlertTriangle,
@@ -48,8 +49,11 @@ export const ActionableInsights: React.FC = () => {
     // 3. Stores with severe underperformance (<= 1 brand above TF)
     const severeUnderperformingStores = data.stores.filter((s) => s.above_tf_count <= 1);
 
-    // 4. AM with lowest achievement
-    const amRanking = data.resume_am_ranking;
+    // 4. AM with lowest achievement (dynamically ranked)
+    const brands = (data.meta.brands && data.meta.brands.length > 0)
+      ? data.meta.brands
+      : Object.keys(data.resume_brands);
+    const amRanking = computeDynamicAmRanking(data.resume_am_ranking, brands, data.meta.time_factor);
     const lowestAm = amRanking[amRanking.length - 1];
 
     // 5. Product with highest sales

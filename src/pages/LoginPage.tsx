@@ -29,15 +29,17 @@ export const LoginPage: React.FC = () => {
 
           {/* Top Logo & Title */}
           <div className="relative z-10">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-white flex items-center justify-center font-black text-2xl text-[#D71920] shadow-md">
-                M
-              </div>
-              <div>
-                <span className="text-2xl font-black text-white tracking-tight">
-                  alfa<span className="text-yellow-300">midi</span>
+            <div className="inline-flex items-center gap-3 bg-white px-4 py-2.5 rounded-2xl shadow-lg">
+              <img
+                src="/alfamidi-logo.png"
+                alt="Alfamidi"
+                className="h-10 w-auto object-contain"
+              />
+              <div className="border-l border-slate-200 pl-3">
+                <span className="text-[10px] block font-extrabold text-[#005BAA] tracking-wider uppercase">
+                  RPM BI System
                 </span>
-                <span className="text-[10px] block font-bold text-white/80 -mt-1 tracking-wider uppercase">
+                <span className="text-[10px] block font-semibold text-slate-500">
                   PT Midi Utama Indonesia Tbk
                 </span>
               </div>

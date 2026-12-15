@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { DataVersionRecord, RPMData } from '../types';
 import { formatRupiah, formatNumber, formatPercent } from '../utils/formatters';
 import { getDownloadArchiveUrl } from '../config/api';
+import { computeDynamicAmRanking } from '../utils/amRanking';
 import {
   X,
   History,
@@ -305,9 +306,13 @@ export const HistoricalDataPreviewModal: React.FC<HistoricalDataPreviewModalProp
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {versionData.resume_am_ranking.map((am) => (
+                  {computeDynamicAmRanking(
+                    versionData.resume_am_ranking,
+                    brands.map((b) => b.brand),
+                    tf
+                  ).map((am) => (
                     <tr key={am.am} className="hover:bg-slate-50">
-                      <td className="py-2.5 px-3 font-bold text-slate-500">#{am.rank}</td>
+                      <td className="py-2.5 px-3 font-bold text-slate-500">#{am.computedRank}</td>
                       <td className="py-2.5 px-3 font-bold text-slate-900">AM {am.am}</td>
                       {brands.map((b) => {
                         const val = am.brand_values?.[b.brand];

@@ -6,20 +6,13 @@ import {
   Package,
   Receipt,
   Clock,
-  MoreHorizontal,
   ChevronRight,
-  TrendingUp,
-  Store,
-  CheckCircle2,
-  AlertCircle,
-  Award,
-  Layers,
-  Sparkles
+  ArrowUpRight
 } from 'lucide-react';
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -27,14 +20,14 @@ import {
   PieChart,
   Pie,
   Cell,
-  Legend
+  ReferenceLine
 } from 'recharts';
 
 export const DashboardOverview: React.FC = () => {
-  const { data, setSelectedBrand, setSelectedStore, setActiveTab } = useDashboard();
+  const { data, setSelectedBrand, setSelectedStore, setActiveTab, isLoadingVersion } = useDashboard();
   const [brandFilterTab, setBrandFilterTab] = useState<'all' | 'above' | 'below'>('all');
 
-  // Aggregates
+  // Aggregates from actual active dataset
   const brands = Object.values(data.resume_brands);
   const totalActualSales = brands.reduce((a, b) => a + (b.actual_net_sales || 0), 0);
   const totalTargetSales = brands.reduce((a, b) => a + (b.target_net_sales || 0), 0);
@@ -46,8 +39,9 @@ export const DashboardOverview: React.FC = () => {
 
   const aboveTfBrands = brands.filter((b) => (b.point || 0) >= data.meta.time_factor);
   const belowTfBrands = brands.filter((b) => (b.point || 0) < data.meta.time_factor);
+  const tfPercent = data.meta.time_factor * 100;
 
-  // Filtered brands for the "Courses" style list
+  // Filtered brands for Brand Performance list
   const displayedBrands = useMemo(() => {
     let list = [...brands].sort((a, b) => (b.point || 0) - (a.point || 0));
     if (brandFilterTab === 'above') {
@@ -58,32 +52,41 @@ export const DashboardOverview: React.FC = () => {
     return list;
   }, [brands, brandFilterTab, data.meta.time_factor]);
 
-  // Participation / Trend Chart Data (monotone curved like in user's image)
-  const trendData = [
-    { day: '02 Nov', achv: 24, sales: 85, tfTarget: 57.14 },
-    { day: '03 Nov', achv: 52, sales: 135, tfTarget: 57.14 },
-    { day: '04 Nov', achv: 41, sales: 110, tfTarget: 57.14 },
-    { day: '05 Nov', achv: 88, sales: 185, tfTarget: 57.14 },
-    { day: '06 Nov', achv: 62, sales: 140, tfTarget: 57.14 },
-    { day: '07 Nov', achv: 78, sales: 165, tfTarget: 57.14 },
-    { day: '08 Nov', achv: 95, sales: 190, tfTarget: 57.14 },
-  ];
+  // Actual Brand Point Score vs Time Factor chart data
+  const brandPaceData = useMemo(() => {
+    return [...brands]
+      .sort((a, b) => (b.point || 0) - (a.point || 0))
+      .map((b) => ({
+        name: b.brand.length > 8 ? `${b.brand.slice(0, 7)}.` : b.brand,
+        fullName: b.brand,
+        point: Number(((b.point || 0) * 100).toFixed(2)),
+        isAbove: (b.point || 0) >= data.meta.time_factor,
+      }));
+  }, [brands, data.meta.time_factor]);
 
-  // Donut Chart - Brand Sales Contribution matching the "Total Improvement" chart in user's image
+  const avgPointScore = useMemo(() => {
+    if (brands.length === 0) return 0;
+    const sum = brands.reduce((acc, b) => acc + (b.point || 0) * 100, 0);
+    return sum / brands.length;
+  }, [brands]);
+
+  // Donut Chart - Brand Sales Contribution
   const brandColors = ['#D71920', '#005BAA', '#2563EB', '#E11D48', '#0284C7', '#F59E0B', '#10B981', '#8B5CF6', '#EC4899', '#14B8A6'];
   const donutData = useMemo(() => {
-    return Object.entries(data.sales_summary.by_brand).map(([bname, stats], idx) => {
-      const share = totalActualSales > 0 ? (stats.net_sales / totalActualSales) * 100 : 0;
-      return {
-        name: bname,
-        value: stats.net_sales,
-        share: Math.round(share * 10) / 10,
-        color: brandColors[idx % brandColors.length],
-      };
-    }).sort((a, b) => b.value - a.value);
+    return Object.entries(data.sales_summary.by_brand)
+      .map(([bname, stats], idx) => {
+        const share = totalActualSales > 0 ? (stats.net_sales / totalActualSales) * 100 : 0;
+        return {
+          name: bname,
+          value: stats.net_sales,
+          share: Math.round(share * 10) / 10,
+          color: brandColors[idx % brandColors.length],
+        };
+      })
+      .sort((a, b) => b.value - a.value);
   }, [data, totalActualSales]);
 
-  // Top Stores list matching the "Student Participated Recently" in user's image
+  // Top Stores list
   const topStores = useMemo(() => {
     return [...data.stores]
       .sort((a, b) => (b.avg || 0) - (a.avg || 0))
@@ -92,112 +95,120 @@ export const DashboardOverview: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Subtle Loading Skeleton Banner while syncing from Supabase */}
+      {isLoadingVersion && (
+        <div className="rounded-2xl bg-white border border-slate-200/80 p-3.5 flex items-center gap-3 animate-pulse">
+          <div className="w-4 h-4 rounded-full bg-[#D71920]/30" />
+          <div className="h-3 w-48 bg-slate-200 rounded" />
+        </div>
+      )}
+
       {/* ======================================================== */}
-      {/* 1. TOP 4 VIBRANT GRADIENT CARDS (MERAH - BIRU DOMINANT)   */}
+      {/* 1. TOP 4 CLEAN KPI CARDS (1 Primary Red + 3 Crisp White) */}
       {/* ======================================================== */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Total Net Sales (Alfamidi Red Gradient) */}
-        <div className="rounded-[24px] p-5 text-white shadow-lg shadow-red-500/15 bg-gradient-to-br from-[#D71920] via-[#E63946] to-[#C1121F] relative overflow-hidden flex flex-col justify-between">
-          <div className="flex items-start justify-between">
-            <div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {/* Card 1: Total Net Sales (Primary Alfamidi Red Card) */}
+        <div className="rounded-2xl p-5 text-white shadow-lg shadow-red-500/15 bg-gradient-to-br from-[#D71920] to-[#B51218] relative overflow-hidden flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
               <p className="text-xs font-semibold text-white/85">Total Net Sales</p>
-              <h3 className="text-2xl font-black mt-1 tracking-tight">
+              <h3 className="text-lg sm:text-xl font-black mt-1.5 tracking-tight whitespace-nowrap">
                 {formatRupiah(totalActualSales)}
               </h3>
             </div>
-            <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0 shadow-inner">
+            <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0">
               <DollarSign className="w-5 h-5 text-white" />
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-white/20 flex items-center justify-between text-[11px] text-white/90">
-            <span>Target: {formatRupiah(totalTargetSales)}</span>
-            <span className="font-extrabold bg-white/25 px-2 py-0.5 rounded-full">
+          <div className="mt-4 pt-3 border-t border-white/20 flex items-center justify-between text-[11px] text-white/90 gap-2">
+            <span className="truncate">Target: {formatRupiah(totalTargetSales)}</span>
+            <span className="font-extrabold bg-white/25 px-2.5 py-0.5 rounded-full shrink-0">
               {formatPercent(overallSalesAchv)}
             </span>
           </div>
         </div>
 
-        {/* Card 2: Total Qty (Alfamidi Royal Blue Gradient) */}
-        <div className="rounded-[24px] p-5 text-white shadow-lg shadow-blue-500/15 bg-gradient-to-br from-[#005BAA] via-[#0284C7] to-[#0369A1] relative overflow-hidden flex flex-col justify-between">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs font-semibold text-white/85">Total Qty Terjual</p>
-              <h3 className="text-2xl font-black mt-1 tracking-tight">
-                {formatNumber(totalActualQty)} <span className="text-sm font-semibold text-white/80">pcs</span>
+        {/* Card 2: Total Qty (Clean White Card with Alfamidi Blue Accent) */}
+        <div className="rounded-2xl p-5 bg-white border border-slate-200/80 shadow-2xs hover:shadow-md transition-shadow flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-500">Total Qty Terjual</p>
+              <h3 className="text-xl sm:text-2xl font-black text-slate-900 mt-1.5 tracking-tight">
+                {formatNumber(totalActualQty)}{' '}
+                <span className="text-xs font-semibold text-slate-400">pcs</span>
               </h3>
             </div>
-            <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0 shadow-inner">
-              <Package className="w-5 h-5 text-white" />
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#005BAA] border border-blue-100 flex items-center justify-center shrink-0">
+              <Package className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-white/20 flex items-center justify-between text-[11px] text-white/90">
-            <span>Target: {formatNumber(totalTargetQty)} pcs</span>
-            <span className="font-extrabold bg-white/25 px-2 py-0.5 rounded-full">
+          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 gap-2">
+            <span className="truncate">Target: {formatNumber(totalTargetQty)} pcs</span>
+            <span className="font-bold text-[#005BAA] bg-blue-50 px-2.5 py-0.5 rounded-full shrink-0">
               {formatPercent(totalTargetQty > 0 ? totalActualQty / totalTargetQty : 0)}
             </span>
           </div>
         </div>
 
-        {/* Card 3: Total Struk (Deep Midnight Navy Gradient) */}
-        <div className="rounded-[24px] p-5 text-white shadow-lg shadow-indigo-900/15 bg-gradient-to-br from-[#1E293B] via-[#1E3A8A] to-[#2563EB] relative overflow-hidden flex flex-col justify-between">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs font-semibold text-white/85">Total Struk RPM</p>
-              <h3 className="text-2xl font-black mt-1 tracking-tight">
+        {/* Card 3: Total Struk RPM */}
+        <div className="rounded-2xl p-5 bg-white border border-slate-200/80 shadow-2xs hover:shadow-md transition-shadow flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-500">Total Struk RPM</p>
+              <h3 className="text-xl sm:text-2xl font-black text-slate-900 mt-1.5 tracking-tight">
                 {formatNumber(totalActualStruk)}
               </h3>
             </div>
-            <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0 shadow-inner">
-              <Receipt className="w-5 h-5 text-white" />
+            <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200/80 flex items-center justify-center shrink-0">
+              <Receipt className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-white/20 flex items-center justify-between text-[11px] text-white/90">
-            <span>Target: {formatNumber(totalTargetStruk)}</span>
-            <span className="font-extrabold bg-white/25 px-2 py-0.5 rounded-full">
+          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 gap-2">
+            <span className="truncate">Target: {formatNumber(totalTargetStruk)}</span>
+            <span className="font-bold text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-full shrink-0">
               {formatPercent(totalTargetStruk > 0 ? totalActualStruk / totalTargetStruk : 0)}
             </span>
           </div>
         </div>
 
-        {/* Card 4: Time Factor Pace (Vibrant Crimson Red / Coral Gradient) */}
-        <div className="rounded-[24px] p-5 text-white shadow-lg shadow-orange-600/15 bg-gradient-to-br from-[#B91C1C] via-[#DC2626] to-[#EA580C] relative overflow-hidden flex flex-col justify-between">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs font-semibold text-white/85">Time Factor Pace</p>
-              <h3 className="text-2xl font-black mt-1 tracking-tight">
-                {(data.meta.time_factor * 100).toFixed(2)}%
+        {/* Card 4: Time Factor Pace */}
+        <div className="rounded-2xl p-5 bg-white border border-slate-200/80 shadow-2xs hover:shadow-md transition-shadow flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-500">Time Factor Pace</p>
+              <h3 className="text-xl sm:text-2xl font-black text-[#D71920] mt-1.5 tracking-tight">
+                {tfPercent.toFixed(2)}%
               </h3>
             </div>
-            <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0 shadow-inner">
-              <Clock className="w-5 h-5 text-white" />
+            <div className="w-10 h-10 rounded-xl bg-red-50 text-[#D71920] border border-red-100 flex items-center justify-center shrink-0">
+              <Clock className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-white/20 flex items-center justify-between text-[11px] text-white/90">
-            <span>Hari ke-{data.meta.hari_ke} dari 7 hari</span>
-            <span className="font-extrabold bg-white/25 px-2 py-0.5 rounded-full">
-              {aboveTfBrands.length} Brand Di Atas TF
+          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 gap-2">
+            <span className="truncate">Hari ke-{data.meta.hari_ke} dari 7 hari</span>
+            <span className="font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full shrink-0">
+              {aboveTfBrands.length}/{brands.length} Lolos TF
             </span>
           </div>
         </div>
       </div>
 
       {/* ======================================================== */}
-      {/* 2. MIDDLE ROW: BRAND PERFORMANCE LIST + AREA CHART        */}
+      {/* 2. MIDDLE ROW: BRAND PERFORMANCE LIST + POINT SCORE CHART */}
       {/* ======================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Brand Performance List (like "Courses" card in image) */}
-        <div className="lg:col-span-7 bg-white rounded-[28px] border border-slate-100 p-6 shadow-xs flex flex-col justify-between">
+        {/* Left: Brand Performance List */}
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-2xs flex flex-col justify-between">
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-              <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
-                Brand Performance
+              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
+                Performa Brand RPM
               </h2>
 
-              {/* Filter Tabs matching the image "All, Ongoing, Upcoming, Completed" */}
-              <div className="flex items-center gap-1 text-xs font-semibold text-slate-500 border-b border-slate-100 pb-1">
+              <div className="flex items-center gap-1 text-xs font-semibold text-slate-500 border-b border-slate-100 pb-1 overflow-x-auto scrollbar-none">
                 <button
                   onClick={() => setBrandFilterTab('all')}
-                  className={`px-3 py-1 rounded-lg transition-colors ${
+                  className={`px-3 py-1 rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                     brandFilterTab === 'all'
                       ? 'text-[#D71920] font-bold border-b-2 border-[#D71920]'
                       : 'hover:text-slate-800'
@@ -207,7 +218,7 @@ export const DashboardOverview: React.FC = () => {
                 </button>
                 <button
                   onClick={() => setBrandFilterTab('above')}
-                  className={`px-3 py-1 rounded-lg transition-colors ${
+                  className={`px-3 py-1 rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                     brandFilterTab === 'above'
                       ? 'text-[#005BAA] font-bold border-b-2 border-[#005BAA]'
                       : 'hover:text-slate-800'
@@ -217,7 +228,7 @@ export const DashboardOverview: React.FC = () => {
                 </button>
                 <button
                   onClick={() => setBrandFilterTab('below')}
-                  className={`px-3 py-1 rounded-lg transition-colors ${
+                  className={`px-3 py-1 rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                     brandFilterTab === 'below'
                       ? 'text-rose-600 font-bold border-b-2 border-rose-600'
                       : 'hover:text-slate-800'
@@ -228,220 +239,221 @@ export const DashboardOverview: React.FC = () => {
               </div>
             </div>
 
-            {/* Brand Item Rows */}
-            <div className="space-y-3">
-              {displayedBrands.slice(0, 4).map((b, idx) => {
-                const isAbove = (b.point || 0) >= data.meta.time_factor;
-                const pointScore = (b.point || 0) * 100;
+            {displayedBrands.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                Tidak ada brand pada kategori filter ini.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {displayedBrands.slice(0, 5).map((b) => {
+                  const isAbove = (b.point || 0) >= data.meta.time_factor;
+                  const pointScore = (b.point || 0) * 100;
 
-                return (
-                  <div
-                    key={b.brand}
-                    onClick={() => setSelectedBrand(b.brand)}
-                    className="flex items-center justify-between p-3 rounded-2xl hover:bg-slate-50 border border-transparent hover:border-slate-100 transition-all cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      {/* Avatar Thumbnail */}
-                      <div className={`w-11 h-11 rounded-2xl flex items-center justify-center font-black text-sm shrink-0 shadow-xs ${
-                        isAbove
-                          ? 'bg-blue-50 text-[#005BAA] border border-blue-100'
-                          : 'bg-red-50 text-[#D71920] border border-red-100'
-                      }`}>
-                        {b.brand.slice(0, 2).toUpperCase()}
+                  return (
+                    <div
+                      key={b.brand}
+                      onClick={() => setSelectedBrand(b.brand)}
+                      className="flex items-center justify-between p-3 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200/70 transition-all cursor-pointer group gap-2"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-xs shrink-0 ${
+                            isAbove
+                              ? 'bg-blue-50 text-[#005BAA] border border-blue-100'
+                              : 'bg-red-50 text-[#D71920] border border-red-100'
+                          }`}
+                        >
+                          {b.brand.slice(0, 2).toUpperCase()}
+                        </div>
+
+                        <div className="min-w-0">
+                          <h4 className="text-xs font-bold text-slate-800 group-hover:text-[#D71920] transition-colors truncate">
+                            {b.brand}
+                          </h4>
+                          <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+                            Actual: {formatRupiah(b.actual_net_sales)} • Target: {formatRupiah(b.target_net_sales)}
+                          </p>
+                        </div>
                       </div>
 
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-slate-800 group-hover:text-[#D71920] transition-colors truncate">
-                          {b.brand}
-                        </h4>
-                        <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-                          Actual: {formatRupiah(b.actual_net_sales)} • Target: {formatRupiah(b.target_net_sales)}
-                        </p>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="text-right hidden sm:block">
+                          <span className="text-xs font-extrabold text-slate-900 block">
+                            {pointScore.toFixed(2)} pts
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            Qty: {formatNumber(b.actual_qty)} pcs
+                          </span>
+                        </div>
+
+                        <span
+                          className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
+                            isAbove
+                              ? 'text-emerald-700 bg-emerald-50 border border-emerald-200/70'
+                              : 'text-[#D71920] bg-red-50 border border-red-200/70'
+                          }`}
+                        >
+                          {isAbove ? 'DIATAS TF' : 'DIBAWAH TF'}
+                        </span>
+
+                        <ArrowUpRight className="w-4 h-4 text-slate-300 group-hover:text-[#D71920] transition-colors" />
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-4 shrink-0">
-                      <div className="text-right hidden sm:block">
-                        <span className="text-xs font-extrabold text-slate-900 block">
-                          {pointScore.toFixed(2)} pts
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          Qty: {formatNumber(b.actual_qty)} pcs
-                        </span>
-                      </div>
-
-                      <span
-                        className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
-                          isAbove
-                            ? 'text-emerald-700 bg-emerald-50'
-                            : 'text-rose-700 bg-rose-50'
-                        }`}
-                      >
-                        {isAbove ? 'DIATAS TF' : 'DIBAWAH TF'}
-                      </span>
-
-                      <button className="text-slate-400 hover:text-slate-600 p-1">
-                        <MoreHorizontal className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
             <span className="text-slate-400">
-              Menampilkan {displayedBrands.length} dari {brands.length} brand RPM
+              Menampilkan {Math.min(5, displayedBrands.length)} dari {displayedBrands.length} brand
             </span>
             <button
               onClick={() => setActiveTab('brand')}
-              className="text-[#D71920] font-bold hover:underline flex items-center gap-1"
+              className="text-[#D71920] font-bold hover:underline flex items-center gap-1 cursor-pointer"
             >
               Lihat Semua Brand <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Right: Students Participation style Curve Line Chart */}
-        <div className="lg:col-span-5 bg-white rounded-[28px] border border-slate-100 p-6 shadow-xs flex flex-col justify-between">
+        {/* Right: Actual Brand Point Score vs Time Factor Chart */}
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-2xs flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
-                Pace Partisipasi Harian
-              </h2>
-              <span className="text-xs text-[#005BAA] font-semibold cursor-pointer hover:underline">
-                Show: Harian ▾
-              </span>
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
+                  Point Score vs Time Factor
+                </h2>
+                <p className="text-[11px] text-slate-400">Perbandingan skor aktual tiap brand RPM</p>
+              </div>
+              <button
+                onClick={() => setActiveTab('timefactor')}
+                className="text-xs text-[#005BAA] font-semibold hover:underline shrink-0 cursor-pointer"
+              >
+                Detail TF
+              </button>
             </div>
 
-            {/* Smooth Area Curve matching Eduka's "Students Participation" chart */}
             <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorWave" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#005BAA" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="#005BAA" stopOpacity={0.0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#F1F5F9" />
-                  <XAxis dataKey="day" tick={{ fontSize: 10, fill: '#94A3B8' }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 10, fill: '#94A3B8' }} axisLine={false} tickLine={false} />
+                <BarChart data={brandPaceData} margin={{ top: 10, right: 8, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+                  <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 10, fill: '#64748B' }} axisLine={false} tickLine={false} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#1E293B',
+                      backgroundColor: '#0F172A',
                       borderRadius: '12px',
                       color: '#fff',
                       fontSize: '11px',
                       border: 'none',
-                      boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)',
                     }}
-                    formatter={(val: number) => [`${val}% Pace`, 'Pencapaian Harian']}
+                    formatter={(val: number) => [`${val.toFixed(2)} pts`, 'Point Score']}
+                    labelFormatter={(_, payload) => payload?.[0]?.payload?.fullName || ''}
                   />
-                  <Area
-                    type="monotone"
-                    dataKey="achv"
-                    stroke="#005BAA"
-                    strokeWidth={2.5}
-                    fillOpacity={1}
-                    fill="url(#colorWave)"
+                  <ReferenceLine
+                    y={tfPercent}
+                    stroke="#D71920"
+                    strokeDasharray="4 4"
+                    strokeWidth={1.5}
                   />
-                </AreaChart>
+                  <Bar dataKey="point" radius={[6, 6, 0, 0]}>
+                    {brandPaceData.map((entry, idx) => (
+                      <Cell key={`bar-${idx}`} fill={entry.isAbove ? '#005BAA' : '#D71920'} />
+                    ))}
+                  </Bar>
+                </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Rata-rata Ketercapaian: <strong className="text-slate-800">58.4%</strong></span>
-            <span className="text-[#D71920] font-bold">Time Factor: 57.14%</span>
+            <span>
+              Rata-rata Point: <strong className="text-slate-900">{avgPointScore.toFixed(2)} pts</strong>
+            </span>
+            <span className="text-[#D71920] font-bold">Target TF: {tfPercent.toFixed(2)}%</span>
           </div>
         </div>
       </div>
 
       {/* ======================================================== */}
-      {/* 3. BOTTOM ROW: TOKO PERFORMA + TOTAL IMPROVEMENT DONUT    */}
+      {/* 3. BOTTOM ROW: TOP STORES + BRAND CONTRIBUTION DONUT      */}
       {/* ======================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Toko Performa (like "Student Participated Recently" in image) */}
-        <div className="lg:col-span-7 bg-white rounded-[28px] border border-slate-100 p-6 shadow-xs flex flex-col justify-between">
+        {/* Left: Top Performing Stores */}
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-2xs flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
-                Toko Performa Unggul Terbaru
+            <div className="flex items-center justify-between mb-4 gap-2">
+              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
+                Toko Performa Unggul
               </h2>
               <button
                 onClick={() => setActiveTab('store')}
-                className="text-xs text-[#005BAA] font-semibold hover:underline flex items-center gap-0.5"
+                className="text-xs text-[#005BAA] font-semibold hover:underline flex items-center gap-0.5 shrink-0 cursor-pointer"
               >
-                Lihat 267 Toko <ChevronRight className="w-3.5 h-3.5" />
+                Lihat {data.meta.total_stores} Toko <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
             <div className="divide-y divide-slate-100">
-              {topStores.map((s, idx) => {
-                const scoreOutOfTen = ((s.avg || 0) * 8.5).toFixed(1);
-                return (
-                  <div
-                    key={s.kode}
-                    onClick={() => setSelectedStore(s)}
-                    className="py-3 flex items-center justify-between hover:bg-slate-50/70 px-2 rounded-xl cursor-pointer transition-colors group"
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      {/* Avatar */}
-                      <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#D71920] to-[#005BAA] p-0.5 shrink-0">
-                        <div className="w-full h-full rounded-full bg-white flex items-center justify-center font-bold text-xs text-slate-700">
-                          {s.kode.slice(0, 2)}
-                        </div>
-                      </div>
-
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-slate-900 group-hover:text-[#D71920] transition-colors truncate">
-                          {s.nama}
-                        </h4>
-                        <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400 font-medium">
-                          <span>SID: {s.kode}</span>
-                          <span>•</span>
-                          <span>AM-{s.am}</span>
-                          <span>•</span>
-                          <span>AC-{s.ac}</span>
-                        </div>
+              {topStores.map((s) => (
+                <div
+                  key={s.kode}
+                  onClick={() => setSelectedStore(s)}
+                  className="py-3 flex items-center justify-between hover:bg-slate-50 px-2 rounded-xl cursor-pointer transition-colors group gap-2"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#D71920] to-[#005BAA] p-0.5 shrink-0">
+                      <div className="w-full h-full rounded-full bg-white flex items-center justify-center font-bold text-[11px] text-slate-700">
+                        {s.kode.slice(0, 2)}
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
-                      <span className="text-xs font-black text-slate-900 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-100">
-                        {formatPercent(s.avg)}
-                      </span>
-                      <span className="text-[10px] text-emerald-600 font-bold block mt-1">
-                        {s.above_tf_count}/{brands.length} Lolos TF
-                      </span>
+                    <div className="min-w-0">
+                      <h4 className="text-xs font-bold text-slate-900 group-hover:text-[#D71920] transition-colors truncate">
+                        {s.nama}
+                      </h4>
+                      <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-400 font-medium truncate">
+                        <span>{s.kode}</span>
+                        <span>•</span>
+                        <span>AM-{s.am}</span>
+                        <span>•</span>
+                        <span>AC-{s.ac}</span>
+                      </div>
                     </div>
                   </div>
-                );
-              })}
+
+                  <div className="text-right shrink-0">
+                    <span className="text-xs font-black text-slate-900 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70">
+                      {formatPercent(s.avg)}
+                    </span>
+                    <span className="text-[10px] text-emerald-600 font-bold block mt-1">
+                      {s.above_tf_count}/{brands.length} Lolos TF
+                    </span>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-400 text-center">
+          <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-400 text-center">
             Pencapaian dihitung otomatis dari rata-rata {brands.length} brand program RPM
           </div>
         </div>
 
-        {/* Right: Donut Chart matching "Total Improvement" with side legend */}
-        <div className="lg:col-span-5 bg-white rounded-[28px] border border-slate-100 p-6 shadow-xs flex flex-col justify-between">
+        {/* Right: Brand Contribution Donut */}
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-2xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-2">
-              <h2 className="text-base font-extrabold text-slate-800 tracking-tight">
+              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
                 Kontribusi Penjualan Brand
               </h2>
-              <span className="text-xs text-[#005BAA] font-semibold cursor-pointer hover:underline">
-                Show: Periode Ini ▾
-              </span>
+              <span className="text-[11px] text-slate-400 font-semibold">Periode Aktif</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center pt-2">
-              {/* Donut graphic */}
               <div className="sm:col-span-6 h-48 w-full flex items-center justify-center">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -461,7 +473,7 @@ export const DashboardOverview: React.FC = () => {
                     <Tooltip
                       formatter={(val: number) => [formatRupiah(val), 'Net Sales']}
                       contentStyle={{
-                        backgroundColor: '#1E293B',
+                        backgroundColor: '#0F172A',
                         borderRadius: '10px',
                         color: '#fff',
                         fontSize: '11px',
@@ -472,20 +484,19 @@ export const DashboardOverview: React.FC = () => {
                 </ResponsiveContainer>
               </div>
 
-              {/* Side Legend matching the exact bulleted legend in user's image */}
               <div className="sm:col-span-6 space-y-1.5 text-xs">
                 {donutData.map((entry) => (
-                  <div key={entry.name} className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                  <div key={entry.name} className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: entry.color }}
                       />
-                      <span className="text-slate-600 font-medium truncate max-w-[90px]">
+                      <span className="text-slate-600 font-medium truncate">
                         {entry.name}
                       </span>
                     </div>
-                    <span className="font-extrabold text-slate-900">
+                    <span className="font-extrabold text-slate-900 shrink-0">
                       {entry.share}%
                     </span>
                   </div>
