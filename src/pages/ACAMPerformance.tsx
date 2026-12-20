@@ -3,7 +3,6 @@ import { useDashboard } from '../context/DashboardContext';
 import { formatRupiah, formatNumber, formatPercent } from '../utils/formatters';
 import { computeDynamicAmRanking, getAmBrandValue } from '../utils/amRanking';
 import {
-  Users,
   Award,
   BarChart3,
   Trophy,
@@ -71,9 +70,6 @@ export const ACAMPerformance: React.FC = () => {
   const currentBrandAcRows = useMemo(() => {
     return data.ac_brand_data?.[activeBrand] || [];
   }, [data, activeBrand]);
-
-  // AC Ranking list from RESUME
-  const acResumeList = data.resume_ac_ranking;
 
   // Helper to map and format AM names safely without duplicating prefixes or showing numeric placeholders
   const formatAmName = (name: string | undefined | null, index?: number) => {
@@ -562,51 +558,6 @@ export const ACAMPerformance: React.FC = () => {
             </table>
           </div>
         )}
-      </div>
-
-      {/* AC Ranking Table (from RESUME) */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs">
-        <h2 className="text-sm font-bold text-slate-800 mb-1 flex items-center gap-2">
-          <Users className="w-4 h-4 text-[#005BAA]" />
-          Ranking Seluruh Area Coordinator (AC) – {acResumeList.length} AC
-        </h2>
-        <p className="text-xs text-slate-500 mb-3">
-          Rekapitulasi pencapaian {acResumeList.length} AC di bawah Alfamidi Branch Medan terhadap {brands.length} brand program RPM
-        </p>
-
-        <div className="overflow-x-auto border border-slate-200 rounded-xl">
-          <table className="w-full text-xs text-left whitespace-nowrap">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-              <tr>
-                <th className="py-2.5 px-3">Rank</th>
-                <th className="py-2.5 px-3">Nama AC</th>
-                {brands.map((b) => (
-                  <th key={b} className="py-2.5 px-3 text-center whitespace-nowrap">
-                    {b}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {acResumeList.map((ac, idx) => (
-                <tr key={ac.ac} className="hover:bg-slate-50 transition-colors">
-                  <td className="py-2.5 px-3 font-bold text-slate-500">#{ac.rank}</td>
-                  <td className="py-2.5 px-3 font-bold text-slate-800">{formatAcName(ac.ac, idx)}</td>
-                  {brands.map((b) => {
-                    const val = ac.brand_values?.[b] !== undefined
-                      ? ac.brand_values[b]
-                      : (ac as any)[b.toLowerCase().replace(/[^a-z0-9]/g, '')];
-                    return (
-                      <td key={b} className="py-2.5 px-3 text-center font-medium">
-                        {formatPercent(val)}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       </div>
     </div>
   );
