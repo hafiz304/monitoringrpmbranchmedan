@@ -109,20 +109,20 @@ export const DashboardOverview: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* Card 1: Total Net Sales (Primary Alfamidi Red Card) */}
         <div className="rounded-2xl p-5 text-white shadow-lg shadow-red-500/15 bg-gradient-to-br from-[#D71920] to-[#B51218] relative overflow-hidden flex flex-col justify-between">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
+          <div>
+            <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold text-white/85">Total Net Sales</p>
-              <h3 className="text-lg sm:text-xl font-black mt-1.5 tracking-tight whitespace-nowrap">
-                {formatRupiah(totalActualSales)}
-              </h3>
+              <div className="w-8 h-8 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0">
+                <DollarSign className="w-4 h-4 text-white" />
+              </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0">
-              <DollarSign className="w-5 h-5 text-white" />
-            </div>
+            <h3 className="text-lg sm:text-xl font-black mt-1 tracking-tight whitespace-nowrap">
+              {formatRupiah(totalActualSales)}
+            </h3>
           </div>
           <div className="mt-4 pt-3 border-t border-white/20 flex items-center justify-between text-[11px] text-white/90 gap-2">
             <span className="truncate">Target: {formatRupiah(totalTargetSales)}</span>
-            <span className="font-extrabold bg-white/25 px-2.5 py-0.5 rounded-full shrink-0">
+            <span className="font-extrabold bg-white/25 px-2 py-0.5 rounded-full shrink-0">
               {formatPercent(overallSalesAchv)}
             </span>
           </div>
