@@ -18,7 +18,8 @@ import {
   Lock,
   Unlock,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  Calendar
 } from 'lucide-react';
 
 interface MenuItem {
@@ -44,7 +45,7 @@ export const Sidebar: React.FC = () => {
     isDataMgmtUnlocked,
     setIsDataMgmtModalOpen
   } = useDashboard();
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   const brandCount = (data.meta.brands && data.meta.brands.length > 0)
@@ -55,9 +56,11 @@ export const Sidebar: React.FC = () => {
     (b) => (b.point || 0) >= data.meta.time_factor
   ).length;
 
+  const cleanPeriod = data.meta.period.replace('MONITORING RPM PERIODE ', '').trim();
+
   const menuGroups: MenuGroup[] = [
     {
-      title: 'MENU UTAMA',
+      title: 'MENU',
       items: [
         { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
         { id: 'brand', label: 'Brand Performance', icon: Award, badge: `${brandCount}` },
@@ -67,14 +70,9 @@ export const Sidebar: React.FC = () => {
           label: 'Time Factor',
           icon: Clock,
           badge: `${aboveTfCount}/${brandCount}`,
-          badgeColor: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80',
+          badgeColor: 'bg-emerald-50 text-emerald-700',
         },
         { id: 'acam', label: 'AC-AM Matrix', icon: Users, badge: `${data.resume_am_ranking.length} AM` },
-      ],
-    },
-    {
-      title: 'ANALITIK & STOK',
-      items: [
         { id: 'stock', label: 'Stock Health', icon: Package },
         { id: 'sales', label: 'Sales Growth', icon: TrendingUp },
         { id: 'product', label: 'Products (PLU)', icon: Boxes },
@@ -83,12 +81,12 @@ export const Sidebar: React.FC = () => {
           label: 'Actionable Insights',
           icon: Lightbulb,
           badge: '8',
-          badgeColor: 'bg-rose-50 text-[#D71920] border border-rose-200/80',
+          badgeColor: 'bg-rose-50 text-[#D71920]',
         },
       ],
     },
     {
-      title: 'SISTEM',
+      title: 'GENERAL',
       items: [
         {
           id: 'datamgmt',
@@ -96,8 +94,8 @@ export const Sidebar: React.FC = () => {
           icon: Database,
           badge: isDataMgmtUnlocked ? 'Terbuka' : 'Terkunci',
           badgeColor: isDataMgmtUnlocked
-            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-            : 'bg-amber-50 text-amber-700 border border-amber-200',
+            ? 'bg-emerald-50 text-emerald-700'
+            : 'bg-amber-50 text-amber-700',
         },
       ],
     },
@@ -119,28 +117,25 @@ export const Sidebar: React.FC = () => {
     return (
       <>
         {/* Brand Logo Header */}
-        <div className={`pb-5 mb-2 border-b border-slate-100 flex items-center ${collapsed ? 'justify-center' : 'justify-between'} gap-2`}>
+        <div className={`pb-5 mb-2 flex items-center ${collapsed ? 'justify-center' : 'justify-between'} gap-2`}>
           <button
             type="button"
             onClick={() => handleSelectTab('overview')}
             className="flex items-center gap-2.5 min-w-0 cursor-pointer text-left"
             title="Alfamidi RPM Monitoring Dashboard"
           >
-            {collapsed ? (
-              <img
-                src="/alfamidi-logo.png"
-                alt="Alfamidi"
-                className="h-8 w-8 object-contain"
-              />
-            ) : (
-              <div className="flex flex-col">
-                <img
-                  src="/alfamidi-logo.png"
-                  alt="Alfamidi"
-                  className="h-9 w-auto object-contain object-left"
-                />
-                <span className="text-[10px] font-bold text-[#005BAA] tracking-wider uppercase mt-1">
-                  RPM Monitoring BI
+            <img
+              src="/alfamidi-logo.png"
+              alt="Alfamidi"
+              className={`${collapsed ? 'h-9 w-9' : 'h-10 w-10'} object-contain shrink-0`}
+            />
+            {!collapsed && (
+              <div className="min-w-0">
+                <span className="text-base font-black text-slate-900 tracking-tight block leading-none">
+                  Alfa<span className="text-[#D71920]">midi</span>
+                </span>
+                <span className="text-[10px] font-bold text-[#005BAA] tracking-wider uppercase block mt-1">
+                  RPM Monitoring
                 </span>
               </div>
             )}
@@ -198,17 +193,17 @@ export const Sidebar: React.FC = () => {
                   return (
                     <div key={item.id} className="relative group">
                       {isActive && (
-                        <div className="absolute -left-3 sm:-left-4 top-2 bottom-2 w-1 bg-[#D71920] rounded-r-full" />
+                        <div className="absolute -left-3 sm:-left-4 top-2 bottom-2 w-1.5 bg-[#D71920] rounded-r-full" />
                       )}
                       <button
                         onClick={() => handleSelectTab(item.id)}
                         title={collapsed ? item.label : undefined}
                         className={`w-full flex items-center ${
                           collapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3 py-2.5'
-                        } rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                        } rounded-xl text-xs transition-all cursor-pointer ${
                           isActive
-                            ? 'text-[#D71920] bg-red-50/80 font-bold shadow-2xs'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                            ? 'text-slate-900 bg-white font-bold shadow-xs border border-slate-200/70'
+                            : 'text-slate-500 font-medium hover:text-slate-900 hover:bg-white/70'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -223,7 +218,7 @@ export const Sidebar: React.FC = () => {
                           <span
                             className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 flex items-center gap-1 ${
                               item.badgeColor ||
-                              (isActive ? 'bg-red-100 text-[#D71920]' : 'bg-slate-100 text-slate-600')
+                              (isActive ? 'bg-red-50 text-[#D71920]' : 'bg-slate-200/60 text-slate-600')
                             }`}
                           >
                             {item.id === 'datamgmt' && (
@@ -241,44 +236,49 @@ export const Sidebar: React.FC = () => {
                   );
                 })}
               </div>
+
+              {/* Logout link right under GENERAL */}
+              {group.title === 'GENERAL' && (
+                <button
+                  onClick={logout}
+                  title={collapsed ? 'Keluar (Logout)' : undefined}
+                  className={`mt-1 w-full flex items-center ${
+                    collapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2.5'
+                  } rounded-xl text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50/70 transition-colors cursor-pointer`}
+                >
+                  <LogOut className="w-4 h-4 shrink-0" />
+                  {!collapsed && <span>Logout</span>}
+                </button>
+              )}
             </div>
           ))}
         </div>
 
-        {/* User Status Bar & Logout */}
-        <div className="pt-4 border-t border-slate-100 mt-auto">
-          {collapsed ? (
-            <button
-              onClick={logout}
-              className="w-full p-2.5 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
-              title="Keluar (Logout)"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          ) : (
-            <div className="p-3 rounded-2xl bg-slate-50/90 border border-slate-200/70 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#005BAA] to-[#D71920] p-0.5 shrink-0">
-                  <div className="w-full h-full rounded-full bg-white flex items-center justify-center font-bold text-[11px] text-slate-800">
-                    {user?.avatar || (user?.name ? user.name.slice(0, 2).toUpperCase() : 'U')}
-                  </div>
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-800 truncate">{user?.name || 'User'}</p>
-                  <span className="text-[10px] text-slate-500 block truncate">Alfamidi Branch Medan</span>
-                </div>
+        {/* Bottom Dark Card (matching reference sidebar bottom card) */}
+        {!collapsed && (
+          <div className="pt-4 mt-auto">
+            <div className="rounded-2xl p-4 text-white bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#005BAA] relative overflow-hidden shadow-lg shadow-slate-900/15">
+              <div className="absolute -right-6 -top-6 w-20 h-20 rounded-full bg-[#D71920]/30 blur-xl pointer-events-none" />
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-blue-200">
+                <Calendar className="w-3 h-3" />
+                <span>Dataset Aktif</span>
               </div>
+              <p className="text-xs font-extrabold mt-1.5 leading-snug truncate">
+                {cleanPeriod}
+              </p>
+              <p className="text-[11px] text-slate-300 mt-0.5">
+                {data.meta.total_stores} Toko • Hari ke-{data.meta.hari_ke}
+              </p>
               <button
-                onClick={logout}
-                className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
-                title="Keluar (Logout)"
-                aria-label="Keluar"
+                type="button"
+                onClick={() => handleSelectTab('datamgmt')}
+                className="mt-3 w-full py-2 px-3 rounded-xl bg-[#D71920] hover:bg-[#B51218] text-white text-[11px] font-bold transition-colors cursor-pointer shadow-xs"
               >
-                <LogOut className="w-4 h-4" />
+                Kelola Data RPM
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </>
     );
   };
@@ -287,8 +287,8 @@ export const Sidebar: React.FC = () => {
     <>
       {/* 1. Desktop Permanent / Collapsible Sidebar */}
       <aside
-        className={`hidden md:flex bg-white flex-col h-full border-r border-slate-200/70 select-none py-5 transition-all duration-200 shrink-0 ${
-          isCollapsed ? 'w-[76px] px-3' : 'w-[268px] px-4'
+        className={`hidden md:flex bg-[#F3F5F8] flex-col h-full border-r border-slate-200/70 select-none py-5 transition-all duration-200 shrink-0 ${
+          isCollapsed ? 'w-[78px] px-3' : 'w-[260px] px-4'
         }`}
       >
         {renderNavContent(false)}
@@ -303,7 +303,7 @@ export const Sidebar: React.FC = () => {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-white flex flex-col h-full z-50 shadow-2xl py-5 px-4 select-none transform transition-transform duration-300 ease-in-out md:hidden ${
+        className={`fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-[#F3F5F8] flex flex-col h-full z-50 shadow-2xl py-5 px-4 select-none transform transition-transform duration-300 ease-in-out md:hidden ${
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

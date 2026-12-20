@@ -29,19 +29,19 @@ const DashboardContent: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] sm:p-4 lg:p-6 flex items-center justify-center font-sans antialiased overflow-x-hidden">
+    <div className="min-h-screen bg-[#E9EDF2] sm:p-4 lg:p-6 flex items-center justify-center font-sans antialiased overflow-x-hidden">
       {/* Container */}
-      <div className="w-full max-w-[1600px] bg-white rounded-none sm:rounded-[28px] shadow-xl shadow-slate-200/60 border-0 sm:border border-slate-200/70 overflow-hidden flex flex-col md:flex-row min-h-screen sm:min-h-[92vh]">
+      <div className="w-full max-w-[1600px] bg-[#F7F8FA] rounded-none sm:rounded-[28px] shadow-2xl shadow-slate-300/50 border-0 sm:border border-white overflow-hidden flex flex-col md:flex-row min-h-screen sm:min-h-[92vh]">
         {/* Sidebar (Desktop Collapsible + Mobile Drawer) */}
         <Sidebar />
 
         {/* Main Content Area */}
-        <div className="flex-1 flex flex-col min-w-0 bg-[#F8FAFC] overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 bg-[#F7F8FA] overflow-hidden">
           {/* Top Navbar */}
           <TopNav />
 
           {/* Scrollable Page Body */}
-          <main className="flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-6 pb-8 pt-4">
+          <main className="flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-6 pb-8 pt-3">
             <div className="mx-auto max-w-7xl">
               {activeTab === 'overview' && <DashboardOverview />}
               {activeTab === 'brand' && <BrandPerformance />}
