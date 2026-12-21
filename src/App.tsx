@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DashboardProvider, useDashboard } from './context/DashboardContext';
 import { LoginPage } from './pages/LoginPage';
@@ -8,17 +8,44 @@ import { StoreDetailModal } from './components/StoreDetailModal';
 import { BrandDetailModal } from './components/BrandDetailModal';
 import { DataMgmtPasswordModal } from './components/DataMgmtPasswordModal';
 
-// Pages
-import { DashboardOverview } from './pages/DashboardOverview';
-import { BrandPerformance } from './pages/BrandPerformance';
-import { StorePerformance } from './pages/StorePerformance';
-import { TimeFactorMonitoring } from './pages/TimeFactorMonitoring';
-import { ACAMPerformance } from './pages/ACAMPerformance';
-import { StockMonitoring } from './pages/StockMonitoring';
-import { SalesPerformance } from './pages/SalesPerformance';
-import { ProductPerformance } from './pages/ProductPerformance';
-import { ActionableInsights } from './pages/ActionableInsights';
-import { DataManagement } from './pages/DataManagement';
+// Lazy-loaded Pages for optimal initial bundle size
+const DashboardOverview = lazy(() =>
+  import('./pages/DashboardOverview').then((m) => ({ default: m.DashboardOverview }))
+);
+const BrandPerformance = lazy(() =>
+  import('./pages/BrandPerformance').then((m) => ({ default: m.BrandPerformance }))
+);
+const StorePerformance = lazy(() =>
+  import('./pages/StorePerformance').then((m) => ({ default: m.StorePerformance }))
+);
+const TimeFactorMonitoring = lazy(() =>
+  import('./pages/TimeFactorMonitoring').then((m) => ({ default: m.TimeFactorMonitoring }))
+);
+const ACAMPerformance = lazy(() =>
+  import('./pages/ACAMPerformance').then((m) => ({ default: m.ACAMPerformance }))
+);
+const StockMonitoring = lazy(() =>
+  import('./pages/StockMonitoring').then((m) => ({ default: m.StockMonitoring }))
+);
+const SalesPerformance = lazy(() =>
+  import('./pages/SalesPerformance').then((m) => ({ default: m.SalesPerformance }))
+);
+const ProductPerformance = lazy(() =>
+  import('./pages/ProductPerformance').then((m) => ({ default: m.ProductPerformance }))
+);
+const ActionableInsights = lazy(() =>
+  import('./pages/ActionableInsights').then((m) => ({ default: m.ActionableInsights }))
+);
+const DataManagement = lazy(() =>
+  import('./pages/DataManagement').then((m) => ({ default: m.DataManagement }))
+);
+
+const PageFallback: React.FC = () => (
+  <div className="flex flex-col items-center justify-center min-h-[50vh] gap-3 text-slate-400">
+    <div className="w-8 h-8 rounded-full border-2 border-slate-200 border-t-[#D71920] animate-spin" />
+    <span className="text-xs font-medium">Memuat halaman...</span>
+  </div>
+);
 
 const DashboardContent: React.FC = () => {
   const { activeTab } = useDashboard();
@@ -43,16 +70,18 @@ const DashboardContent: React.FC = () => {
           {/* Scrollable Page Body */}
           <main className="flex-1 overflow-y-auto overflow-x-hidden px-3.5 sm:px-6 pb-8 pt-3">
             <div className="mx-auto max-w-7xl">
-              {activeTab === 'overview' && <DashboardOverview />}
-              {activeTab === 'brand' && <BrandPerformance />}
-              {activeTab === 'store' && <StorePerformance />}
-              {activeTab === 'timefactor' && <TimeFactorMonitoring />}
-              {activeTab === 'acam' && <ACAMPerformance />}
-              {activeTab === 'stock' && <StockMonitoring />}
-              {activeTab === 'sales' && <SalesPerformance />}
-              {activeTab === 'product' && <ProductPerformance />}
-              {activeTab === 'insights' && <ActionableInsights />}
-              {activeTab === 'datamgmt' && <DataManagement />}
+              <Suspense fallback={<PageFallback />}>
+                {activeTab === 'overview' && <DashboardOverview />}
+                {activeTab === 'brand' && <BrandPerformance />}
+                {activeTab === 'store' && <StorePerformance />}
+                {activeTab === 'timefactor' && <TimeFactorMonitoring />}
+                {activeTab === 'acam' && <ACAMPerformance />}
+                {activeTab === 'stock' && <StockMonitoring />}
+                {activeTab === 'sales' && <SalesPerformance />}
+                {activeTab === 'product' && <ProductPerformance />}
+                {activeTab === 'insights' && <ActionableInsights />}
+                {activeTab === 'datamgmt' && <DataManagement />}
+              </Suspense>
             </div>
           </main>
         </div>

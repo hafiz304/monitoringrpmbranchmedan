@@ -1,10 +1,11 @@
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
 import { RPMData } from '../types';
 import { formatRupiah, formatNumber, formatPercent } from './formatters';
 
-export function exportDashboardPDF(data: RPMData) {
+export async function exportDashboardPDF(data: RPMData) {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
   const doc = new jsPDF('p', 'mm', 'a4');
   const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -172,7 +173,8 @@ export function exportDashboardPDF(data: RPMData) {
   doc.save(`Alfamidi_RPM_Report_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
-export function exportCleanedExcel(data: RPMData) {
+export async function exportCleanedExcel(data: RPMData) {
+  const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
 
   const brands = (data.meta.brands && data.meta.brands.length > 0)

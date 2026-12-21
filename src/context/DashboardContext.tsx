@@ -1,12 +1,57 @@
 import React, { createContext, useContext, useState, useMemo, useEffect, useCallback } from 'react';
 import { RPMData, FilterState, ActiveTab, StoreItem, ProductItem, DataVersionRecord, VersionManifest } from '../types';
-import rawDefaultData from '../data/defaultData.json';
 import {
   getVersionHistoryUrl,
   getSaveVersionUrl,
   getSaveVersionFileUrl,
   getRestoreVersionUrl,
 } from '../config/api';
+
+const EMPTY_RPM_DATA: RPMData = {
+  meta: {
+    title: 'RPM Monitoring Dashboard',
+    period: 'MONITORING RPM',
+    sales_period: '-',
+    stock_date: '-',
+    hari_ke: 1,
+    time_factor: 0.5714,
+    total_stores: 0,
+    total_stock_records: 0,
+    total_sales_records: 0,
+    total_products: 0,
+    branch: 'Alfamidi Branch Medan',
+    brands: [],
+  },
+  resume_brands: {},
+  resume_am_ranking: [],
+  resume_ac_ranking: [],
+  stores: [],
+  acam_data: {},
+  ac_brand_data: {},
+  brand_store_data: {},
+  products: [],
+  stock_rows_sample: [],
+  sales_rows_sample: [],
+  stock_summary: {
+    total_good_stock: 0,
+    total_bad_stock: 0,
+    total_good_stock_rp: 0,
+    total_bad_stock_rp: 0,
+    total_pkm_qty: 0,
+    total_mpkm_qty: 0,
+    total_minor: 0,
+    total_mindis: 0,
+    by_brand: {},
+    by_location: { DC: 0, Toko: 0 },
+  },
+  sales_summary: {
+    total_qty_sales: 0,
+    total_net_sales: 0,
+    total_margin_rp: 0,
+    total_struk_qty: 0,
+    by_brand: {},
+  },
+};
 
 export const DATA_MGMT_PASSWORD = '0215026476';
 
@@ -62,7 +107,7 @@ const initialFilters: FilterState = {
 const DashboardContext = createContext<DashboardContextType | undefined>(undefined);
 
 export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [data, setData] = useState<RPMData>(rawDefaultData as unknown as RPMData);
+  const [data, setData] = useState<RPMData>(EMPTY_RPM_DATA);
   const [filters, setFilters] = useState<FilterState>(initialFilters);
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [selectedStore, setSelectedStore] = useState<StoreItem | null>(null);
@@ -71,7 +116,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   
   // Version History State
   const [manifest, setManifest] = useState<VersionManifest | null>(null);
-  const [isLoadingVersion, setIsLoadingVersion] = useState<boolean>(false);
+  const [isLoadingVersion, setIsLoadingVersion] = useState<boolean>(true);
 
   // Data Management Security Lock State
   const [isDataMgmtUnlocked, setIsDataMgmtUnlocked] = useState<boolean>(() => {
@@ -83,9 +128,10 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   });
   const [isDataMgmtModalOpen, setIsDataMgmtModalOpen] = useState<boolean>(false);
 
-  // Fetch Version History & Sync Active Dataset from Supabase
+  // Fetch Version History & Sync Active Dataset from Supabase, with lazy fallback
   const fetchVersionHistory = useCallback(async (): Promise<VersionManifest | null> => {
     setIsLoadingVersion(true);
+    let loadedData = false;
     try {
       const res = await fetch(getVersionHistoryUrl(), {
         cache: 'no-store',
@@ -96,13 +142,36 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           setManifest(json.manifest);
           if (json.activeData && json.activeData.stores && json.activeData.stores.length > 0) {
             setData(json.activeData);
+            loadedData = true;
           }
           return json.manifest;
         }
       }
     } catch (err) {
-      console.warn('Could not fetch version history from Supabase rpm-api, fallback to default:', err);
+      console.warn('Could not fetch version history from Supabase rpm-api, falling back:', err);
     } finally {
+      if (!loadedData) {
+        try {
+          const fallbackRes = await fetch('/data/active.json');
+          if (fallbackRes.ok) {
+            const fallbackJson = (await fallbackRes.json()) as RPMData;
+            if (fallbackJson?.stores?.length > 0) {
+              setData(fallbackJson);
+              loadedData = true;
+            }
+          }
+        } catch {
+          // Ignore static fallback fetch error
+        }
+        if (!loadedData) {
+          try {
+            const mod = await import('../data/defaultData.json');
+            setData(mod.default as unknown as RPMData);
+          } catch {
+            // Keep EMPTY_RPM_DATA if all fallbacks fail
+          }
+        }
+      }
       setIsLoadingVersion(false);
     }
     return null;
@@ -118,8 +187,12 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return manifest.versions.find((v) => v.id === manifest.activeVersionId) || manifest.versions[0];
   }, [manifest]);
 
+  const resetFilters = useCallback(() => {
+    setFilters(initialFilters);
+  }, []);
+
   // Save new uploaded version (Archive + Set Active + Trigger Deploy)
-  const saveNewVersion = async (
+  const saveNewVersion = useCallback(async (
     parsedData: RPMData,
     file: File,
     adminNotes?: string,
@@ -207,10 +280,10 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         error: `Terjadi kesalahan teknis: ${err.message}`,
       };
     }
-  };
+  }, [fetchVersionHistory, resetFilters]);
 
   // Restore historical version
-  const restoreVersion = async (
+  const restoreVersion = useCallback(async (
     versionId: string
   ): Promise<{ success: boolean; error?: string; deploy?: any }> => {
     try {
@@ -256,9 +329,9 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         error: `Terjadi kesalahan saat memulihkan versi: ${err.message}`,
       };
     }
-  };
+  }, [fetchVersionHistory, resetFilters]);
 
-  const unlockDataMgmt = (password: string): boolean => {
+  const unlockDataMgmt = useCallback((password: string): boolean => {
     if (password.trim() === DATA_MGMT_PASSWORD) {
       setIsDataMgmtUnlocked(true);
       try {
@@ -269,28 +342,22 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return true;
     }
     return false;
-  };
+  }, []);
 
-  const lockDataMgmt = () => {
+  const lockDataMgmt = useCallback(() => {
     setIsDataMgmtUnlocked(false);
     try {
       sessionStorage.removeItem('alfamidi_datamgmt_unlocked');
     } catch {
       // Ignore
     }
-    if (activeTab === 'datamgmt') {
-      setActiveTab('overview');
-    }
-  };
+    setActiveTab((prev) => (prev === 'datamgmt' ? 'overview' : prev));
+  }, []);
 
-  const resetFilters = () => {
-    setFilters(initialFilters);
-  };
-
-  const updateData = (newData: RPMData) => {
+  const updateData = useCallback((newData: RPMData) => {
     setData(newData);
-    resetFilters();
-  };
+    setFilters(initialFilters);
+  }, []);
 
   // Filter options
   const amOptions = useMemo(() => {
@@ -360,40 +427,67 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   }, [data, filters]);
 
+  const contextValue = useMemo(
+    () => ({
+      data,
+      filters,
+      activeTab,
+      selectedStore,
+      selectedBrand,
+      isMobileMenuOpen,
+      setIsMobileMenuOpen,
+      isDataMgmtUnlocked,
+      isDataMgmtModalOpen,
+      setIsDataMgmtModalOpen,
+      unlockDataMgmt,
+      lockDataMgmt,
+      setFilters,
+      setActiveTab,
+      setSelectedStore,
+      setSelectedBrand,
+      resetFilters,
+      updateData,
+      manifest,
+      activeVersion,
+      isLoadingVersion,
+      fetchVersionHistory,
+      saveNewVersion,
+      restoreVersion,
+      filteredStores,
+      filteredProducts,
+      amOptions,
+      acOptions,
+      brandOptions,
+    }),
+    [
+      data,
+      filters,
+      activeTab,
+      selectedStore,
+      selectedBrand,
+      isMobileMenuOpen,
+      isDataMgmtUnlocked,
+      isDataMgmtModalOpen,
+      unlockDataMgmt,
+      lockDataMgmt,
+      resetFilters,
+      updateData,
+      manifest,
+      activeVersion,
+      isLoadingVersion,
+      fetchVersionHistory,
+      saveNewVersion,
+      restoreVersion,
+      filteredStores,
+      filteredProducts,
+      amOptions,
+      acOptions,
+      brandOptions,
+    ]
+  );
+
   return (
-    <DashboardContext.Provider
-      value={{
-        data,
-        filters,
-        activeTab,
-        selectedStore,
-        selectedBrand,
-        isMobileMenuOpen,
-        setIsMobileMenuOpen,
-        isDataMgmtUnlocked,
-        isDataMgmtModalOpen,
-        setIsDataMgmtModalOpen,
-        unlockDataMgmt,
-        lockDataMgmt,
-        setFilters,
-        setActiveTab,
-        setSelectedStore,
-        setSelectedBrand,
-        resetFilters,
-        updateData,
-        manifest,
-        activeVersion,
-        isLoadingVersion,
-        fetchVersionHistory,
-        saveNewVersion,
-        restoreVersion,
-        filteredStores,
-        filteredProducts,
-        amOptions,
-        acOptions,
-        brandOptions,
-      }}
-    >
+    <DashboardContext.Provider value={contextValue}>
       {children}
     </DashboardContext.Provider>
   );

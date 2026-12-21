@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useDashboard } from '../context/DashboardContext';
 import { FilterBar } from '../components/FilterBar';
 import { formatPercent, getMatrixHeatmapColor } from '../utils/formatters';
@@ -35,6 +35,10 @@ export const StorePerformance: React.FC = () => {
   const bottom10 = useMemo(() => [...sortedByAvg].reverse().slice(0, 10), [sortedByAvg]);
 
   // Pagination for main table
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filteredStores]);
+
   const totalPages = Math.ceil(filteredStores.length / pageSize) || 1;
   const paginatedStores = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
