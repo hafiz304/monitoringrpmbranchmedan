@@ -248,13 +248,17 @@ export const DashboardOverview: React.FC = () => {
                 <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 10, fill: '#94A3B8' }} axisLine={false} tickLine={false} />
                 <Tooltip
+                  cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
                   contentStyle={{
-                    backgroundColor: '#0F172A',
+                    backgroundColor: '#FFFFFF',
                     borderRadius: '12px',
-                    color: '#fff',
-                    fontSize: '11px',
-                    border: 'none',
+                    color: '#0F172A',
+                    fontSize: '12px',
+                    border: '1px solid #E2E8F0',
+                    boxShadow: '0 10px 25px -5px rgba(15, 23, 42, 0.12)',
                   }}
+                  labelStyle={{ color: '#0F172A', fontWeight: 700, marginBottom: '2px' }}
+                  itemStyle={{ color: '#334155', fontWeight: 600 }}
                   formatter={(val: number) => [`${val.toFixed(2)} pts`, 'Point Score']}
                   labelFormatter={(_, payload) => payload?.[0]?.payload?.fullName || ''}
                 />
