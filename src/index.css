@@ -4,9 +4,104 @@
 
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-800 antialiased;
+    @apply bg-slate-50 text-slate-800 antialiased transition-colors duration-200;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
+
+  html.dark body {
+    @apply bg-slate-950 text-slate-100;
+  }
+}
+
+/* Global Dark Mode Surface & Typography Support (zero-specificity :where so dark:* utilities always override) */
+:where(html.dark) .bg-white {
+  background-color: #1e293b;
+}
+:where(html.dark) .bg-\[\#F7F8FA\],
+:where(html.dark) .bg-\[\#F4F6F9\],
+:where(html.dark) .bg-\[\#F3F5F8\],
+:where(html.dark) .bg-\[\#E9EDF2\] {
+  background-color: #0f172a;
+}
+:where(html.dark) .bg-slate-50,
+:where(html.dark) .bg-slate-50\/50,
+:where(html.dark) .bg-slate-50\/70,
+:where(html.dark) .bg-slate-50\/80 {
+  background-color: rgba(15, 23, 42, 0.72);
+}
+:where(html.dark) .bg-slate-100 {
+  background-color: #334155;
+}
+:where(html.dark) .bg-slate-200,
+:where(html.dark) .bg-slate-200\/60 {
+  background-color: #475569;
+}
+:where(html.dark) .text-slate-900,
+:where(html.dark) .text-slate-800 {
+  color: #f1f5f9;
+}
+:where(html.dark) .text-slate-700 {
+  color: #e2e8f0;
+}
+:where(html.dark) .text-slate-600 {
+  color: #cbd5e1;
+}
+:where(html.dark) .text-slate-500 {
+  color: #94a3b8;
+}
+:where(html.dark) .border-slate-200,
+:where(html.dark) .border-slate-200\/70,
+:where(html.dark) .border-slate-200\/80,
+:where(html.dark) .border-slate-100 {
+  border-color: #334155;
+}
+:where(html.dark) .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #334155;
+}
+:where(html.dark) .hover\:bg-slate-50:hover,
+:where(html.dark) .hover\:bg-slate-50\/70:hover,
+:where(html.dark) .hover\:bg-slate-50\/80:hover,
+:where(html.dark) .hover\:bg-slate-100:hover {
+  background-color: rgba(51, 65, 85, 0.6);
+}
+:where(html.dark) .bg-emerald-50 {
+  background-color: rgba(6, 78, 59, 0.45);
+}
+:where(html.dark) .text-emerald-700,
+:where(html.dark) .text-emerald-800 {
+  color: #6ee7b7;
+}
+:where(html.dark) .bg-rose-50,
+:where(html.dark) .bg-red-50 {
+  background-color: rgba(127, 29, 29, 0.45);
+}
+:where(html.dark) .text-rose-700,
+:where(html.dark) .text-rose-800 {
+  color: #fda4af;
+}
+:where(html.dark) .bg-amber-50,
+:where(html.dark) .bg-amber-50\/70 {
+  background-color: rgba(120, 53, 15, 0.45);
+}
+:where(html.dark) .text-amber-700,
+:where(html.dark) .text-amber-800,
+:where(html.dark) .text-amber-900,
+:where(html.dark) .text-amber-950 {
+  color: #fcd34d;
+}
+:where(html.dark) .bg-blue-50 {
+  background-color: rgba(30, 58, 138, 0.45);
+}
+:where(html.dark) input,
+:where(html.dark) select,
+:where(html.dark) textarea {
+  color-scheme: dark;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #475569;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
 }
 
 /* Custom scrollbars for data tables and sidebars */

@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useDashboard } from '../context/DashboardContext';
+import { useTheme } from '../context/ThemeContext';
 import { formatRupiah, formatNumber, formatPercent } from '../utils/formatters';
 import { exportDashboardPDF, exportCleanedExcel } from '../utils/exportUtils';
 import {
@@ -29,7 +30,10 @@ import {
 
 export const DashboardOverview: React.FC = () => {
   const { data, setSelectedBrand, setSelectedStore, setActiveTab, isLoadingVersion } = useDashboard();
+  const { isDark } = useTheme();
   const [brandFilterTab, setBrandFilterTab] = useState<'all' | 'above' | 'below'>('all');
+  const [activeKpiCard, setActiveKpiCard] = useState<'sales' | 'qty' | 'struk' | 'tf'>('sales');
+  const [activeExport, setActiveExport] = useState<'pdf' | 'excel'>('pdf');
 
   // Aggregates from actual active dataset
   const brands = Object.values(data.resume_brands);
@@ -103,10 +107,10 @@ export const DashboardOverview: React.FC = () => {
       {/* ======================================================== */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
             Dashboard
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Ringkasan performa RPM Alfamidi Branch Medan • Periode {cleanPeriod}
           </p>
         </div>
@@ -114,115 +118,143 @@ export const DashboardOverview: React.FC = () => {
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
-            onClick={() => exportDashboardPDF(data)}
-            className="px-4 py-2.5 rounded-full bg-gradient-to-r from-[#D71920] to-[#B51218] hover:opacity-95 text-white text-xs font-bold shadow-md shadow-red-500/20 flex items-center gap-1.5 transition-all cursor-pointer"
+            onClick={() => {
+              setActiveExport('pdf');
+              exportDashboardPDF(data);
+            }}
+            className={`px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              activeExport === 'pdf'
+                ? 'bg-gradient-to-r from-[#D71920] to-[#B51218] hover:opacity-95 text-white shadow-md shadow-red-500/20'
+                : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 shadow-2xs'
+            }`}
           >
-            <FileText className="w-3.5 h-3.5" />
+            <FileText className={`w-3.5 h-3.5 ${activeExport === 'pdf' ? 'text-white' : 'text-[#D71920]'}`} />
             <span>Export PDF</span>
           </button>
           <button
             type="button"
-            onClick={() => exportCleanedExcel(data)}
-            className="px-4 py-2.5 rounded-full bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-all cursor-pointer"
+            onClick={() => {
+              setActiveExport('excel');
+              exportCleanedExcel(data);
+            }}
+            className={`px-4 py-2.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              activeExport === 'excel'
+                ? 'bg-gradient-to-r from-[#D71920] to-[#B51218] hover:opacity-95 text-white shadow-md shadow-red-500/20'
+                : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 shadow-2xs'
+            }`}
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+            <FileSpreadsheet className={`w-3.5 h-3.5 ${activeExport === 'excel' ? 'text-white' : 'text-emerald-600'}`} />
             <span>Export Excel</span>
           </button>
         </div>
       </div>
 
       {/* ======================================================== */}
-      {/* ROW 1: 4 KPI CARDS (1 Primary Red + 3 Crisp White Cards) */}
+      {/* ROW 1: 4 KPI CARDS (Active Red Moves on Click)           */}
       {/* ======================================================== */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* Card 1: Filled Primary Alfamidi Red Card */}
-        <div
-          onClick={() => setActiveTab('sales')}
-          className="rounded-3xl p-5 text-white bg-gradient-to-br from-[#D71920] via-[#C1121F] to-[#991B1B] shadow-lg shadow-red-500/15 flex flex-col justify-between cursor-pointer hover:translate-y-[-2px] transition-transform"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-white/90">Total Net Sales</p>
-            <span className="w-8 h-8 rounded-full bg-white text-[#D71920] flex items-center justify-center shrink-0 shadow-xs">
-              <ArrowUpRight className="w-4 h-4" />
-            </span>
-          </div>
-          <h3 className="text-xl sm:text-2xl font-black mt-3 tracking-tight whitespace-nowrap">
-            {formatRupiah(totalActualSales)}
-          </h3>
-          <div className="mt-3 flex items-center gap-2 text-[11px] text-white/90">
-            <span className="px-2 py-0.5 rounded-md bg-white/20 font-bold">
-              {formatPercent(overallSalesAchv)}
-            </span>
-            <span className="truncate">dari target {formatRupiah(totalTargetSales)}</span>
-          </div>
-        </div>
-
-        {/* Card 2: Total Qty Terjual */}
-        <div
-          onClick={() => setActiveTab('product')}
-          className="rounded-3xl p-5 bg-white border border-slate-200/80 shadow-2xs flex flex-col justify-between cursor-pointer hover:border-slate-300 transition-colors"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-slate-600">Total Qty Terjual</p>
-            <span className="w-8 h-8 rounded-full border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
-              <ArrowUpRight className="w-4 h-4" />
-            </span>
-          </div>
-          <h3 className="text-xl sm:text-2xl font-black text-slate-900 mt-3 tracking-tight">
-            {formatNumber(totalActualQty)}{' '}
-            <span className="text-xs font-semibold text-slate-400">pcs</span>
-          </h3>
-          <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-500">
-            <span className="px-2 py-0.5 rounded-md bg-blue-50 text-[#005BAA] font-bold">
-              {formatPercent(totalTargetQty > 0 ? totalActualQty / totalTargetQty : 0)}
-            </span>
-            <span className="truncate">Target: {formatNumber(totalTargetQty)} pcs</span>
-          </div>
-        </div>
-
-        {/* Card 3: Total Struk RPM */}
-        <div
-          onClick={() => setActiveTab('store')}
-          className="rounded-3xl p-5 bg-white border border-slate-200/80 shadow-2xs flex flex-col justify-between cursor-pointer hover:border-slate-300 transition-colors"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-slate-600">Total Struk RPM</p>
-            <span className="w-8 h-8 rounded-full border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
-              <ArrowUpRight className="w-4 h-4" />
-            </span>
-          </div>
-          <h3 className="text-xl sm:text-2xl font-black text-slate-900 mt-3 tracking-tight">
-            {formatNumber(totalActualStruk)}
-          </h3>
-          <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-500">
-            <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-bold">
-              {formatPercent(totalTargetStruk > 0 ? totalActualStruk / totalTargetStruk : 0)}
-            </span>
-            <span className="truncate">Target: {formatNumber(totalTargetStruk)}</span>
-          </div>
-        </div>
-
-        {/* Card 4: Brand Lolos TF */}
-        <div
-          onClick={() => setActiveTab('timefactor')}
-          className="rounded-3xl p-5 bg-white border border-slate-200/80 shadow-2xs flex flex-col justify-between cursor-pointer hover:border-slate-300 transition-colors"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-slate-600">Brand Lolos TF</p>
-            <span className="w-8 h-8 rounded-full border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
-              <ArrowUpRight className="w-4 h-4" />
-            </span>
-          </div>
-          <h3 className="text-xl sm:text-2xl font-black text-slate-900 mt-3 tracking-tight">
-            {aboveTfBrands.length} / {brands.length}
-          </h3>
-          <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-500">
-            <span className="px-2 py-0.5 rounded-md bg-red-50 text-[#D71920] font-bold">
-              TF {tfPercent.toFixed(1)}%
-            </span>
-            <span className="truncate">Hari ke-{data.meta.hari_ke} dari 7 hari</span>
-          </div>
-        </div>
+        {[
+          {
+            id: 'sales' as const,
+            title: 'Total Net Sales',
+            targetTab: 'sales' as const,
+            value: formatRupiah(totalActualSales),
+            unit: '',
+            badgeText: formatPercent(overallSalesAchv),
+            badgeClass: 'bg-red-50 dark:bg-red-950/60 text-[#D71920] dark:text-red-300',
+            subText: `dari target ${formatRupiah(totalTargetSales)}`,
+          },
+          {
+            id: 'qty' as const,
+            title: 'Total Qty Terjual',
+            targetTab: 'product' as const,
+            value: formatNumber(totalActualQty),
+            unit: 'pcs',
+            badgeText: formatPercent(totalTargetQty > 0 ? totalActualQty / totalTargetQty : 0),
+            badgeClass: 'bg-blue-50 dark:bg-blue-950/60 text-[#005BAA] dark:text-blue-300',
+            subText: `Target: ${formatNumber(totalTargetQty)} pcs`,
+          },
+          {
+            id: 'struk' as const,
+            title: 'Total Struk RPM',
+            targetTab: 'store' as const,
+            value: formatNumber(totalActualStruk),
+            unit: '',
+            badgeText: formatPercent(totalTargetStruk > 0 ? totalActualStruk / totalTargetStruk : 0),
+            badgeClass: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300',
+            subText: `Target: ${formatNumber(totalTargetStruk)}`,
+          },
+          {
+            id: 'tf' as const,
+            title: 'Brand Lolos TF',
+            targetTab: 'timefactor' as const,
+            value: `${aboveTfBrands.length} / ${brands.length}`,
+            unit: '',
+            badgeText: `TF ${tfPercent.toFixed(1)}%`,
+            badgeClass: 'bg-red-50 dark:bg-red-950/60 text-[#D71920] dark:text-red-300',
+            subText: `Hari ke-${data.meta.hari_ke} dari 7 hari`,
+          },
+        ].map((card) => {
+          const isActive = activeKpiCard === card.id;
+          return (
+            <div
+              key={card.id}
+              onClick={() => {
+                if (isActive) {
+                  setActiveTab(card.targetTab);
+                } else {
+                  setActiveKpiCard(card.id);
+                }
+              }}
+              className={`rounded-3xl p-5 flex flex-col justify-between cursor-pointer transition-all ${
+                isActive
+                  ? 'text-white bg-gradient-to-br from-[#D71920] via-[#C1121F] to-[#991B1B] shadow-lg shadow-red-500/15 hover:translate-y-[-2px]'
+                  : 'bg-white dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs hover:border-slate-300 dark:hover:border-slate-600'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className={`text-xs font-semibold ${isActive ? 'text-white/90' : 'text-slate-600 dark:text-slate-300'}`}>
+                  {card.title}
+                </p>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveKpiCard(card.id);
+                    setActiveTab(card.targetTab);
+                  }}
+                  title={`Lihat detail ${card.title}`}
+                  aria-label={`Lihat detail ${card.title}`}
+                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-transform cursor-pointer ${
+                    isActive
+                      ? 'bg-white text-[#D71920] shadow-xs hover:scale-105'
+                      : 'border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+              </div>
+              <h3
+                className={`text-xl sm:text-2xl font-black mt-3 tracking-tight whitespace-nowrap ${
+                  isActive ? 'text-white' : 'text-slate-900 dark:text-white'
+                }`}
+              >
+                {card.value}
+                {card.unit && (
+                  <span className={`text-xs font-semibold ml-1 ${isActive ? 'text-white/80' : 'text-slate-400'}`}>
+                    {card.unit}
+                  </span>
+                )}
+              </h3>
+              <div className={`mt-3 flex items-center gap-2 text-[11px] ${isActive ? 'text-white/90' : 'text-slate-500 dark:text-slate-400'}`}>
+                <span className={`px-2 py-0.5 rounded-md font-bold ${isActive ? 'bg-white/20 text-white' : card.badgeClass}`}>
+                  {card.badgeText}
+                </span>
+                <span className="truncate">{card.subText}</span>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* ======================================================== */}
@@ -244,21 +276,21 @@ export const DashboardOverview: React.FC = () => {
           <div className="h-52 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={brandPaceData} margin={{ top: 10, right: 6, left: -24, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: '#94A3B8' }} axisLine={false} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? '#334155' : '#F1F5F9'} />
+                <XAxis dataKey="name" tick={{ fontSize: 10, fill: isDark ? '#94A3B8' : '#64748B' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 10, fill: isDark ? '#94A3B8' : '#94A3B8' }} axisLine={false} tickLine={false} />
                 <Tooltip
-                  cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
+                  cursor={{ fill: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(15, 23, 42, 0.04)' }}
                   contentStyle={{
-                    backgroundColor: '#FFFFFF',
+                    backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
                     borderRadius: '12px',
-                    color: '#0F172A',
+                    color: isDark ? '#F8FAFC' : '#0F172A',
                     fontSize: '12px',
-                    border: '1px solid #E2E8F0',
-                    boxShadow: '0 10px 25px -5px rgba(15, 23, 42, 0.12)',
+                    border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
+                    boxShadow: '0 10px 25px -5px rgba(15, 23, 42, 0.25)',
                   }}
-                  labelStyle={{ color: '#0F172A', fontWeight: 700, marginBottom: '2px' }}
-                  itemStyle={{ color: '#334155', fontWeight: 600 }}
+                  labelStyle={{ color: isDark ? '#F8FAFC' : '#0F172A', fontWeight: 700, marginBottom: '2px' }}
+                  itemStyle={{ color: isDark ? '#CBD5E1' : '#334155', fontWeight: 600 }}
                   formatter={(val: number) => [`${val.toFixed(2)} pts`, 'Point Score']}
                   labelFormatter={(_, payload) => payload?.[0]?.payload?.fullName || ''}
                 />

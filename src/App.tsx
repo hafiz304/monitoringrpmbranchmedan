@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DashboardProvider, useDashboard } from './context/DashboardContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { LoginPage } from './pages/LoginPage';
 import { Sidebar } from './components/Sidebar';
 import { TopNav } from './components/TopNav';
@@ -56,14 +57,14 @@ const DashboardContent: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#E9EDF2] sm:p-4 lg:p-6 flex items-center justify-center font-sans antialiased overflow-x-hidden">
+    <div className="min-h-screen bg-[#E9EDF2] dark:bg-slate-950 sm:p-4 lg:p-6 flex items-center justify-center font-sans antialiased overflow-x-hidden transition-colors duration-200">
       {/* Container */}
-      <div className="w-full max-w-[1600px] bg-[#F7F8FA] rounded-none sm:rounded-[28px] shadow-2xl shadow-slate-300/50 border-0 sm:border border-white overflow-hidden flex flex-col md:flex-row min-h-screen sm:min-h-[92vh]">
+      <div className="w-full max-w-[1600px] bg-[#F7F8FA] dark:bg-slate-900 rounded-none sm:rounded-[28px] shadow-2xl shadow-slate-300/50 dark:shadow-black/50 border-0 sm:border border-white dark:border-slate-800 overflow-hidden flex flex-col md:flex-row min-h-screen sm:min-h-[92vh] transition-colors duration-200">
         {/* Sidebar (Desktop Collapsible + Mobile Drawer) */}
         <Sidebar />
 
         {/* Main Content Area */}
-        <div className="flex-1 flex flex-col min-w-0 bg-[#F7F8FA] overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 bg-[#F7F8FA] dark:bg-slate-900 overflow-hidden transition-colors duration-200">
           {/* Top Navbar */}
           <TopNav />
 
@@ -97,11 +98,13 @@ const DashboardContent: React.FC = () => {
 
 export function App() {
   return (
-    <AuthProvider>
-      <DashboardProvider>
-        <DashboardContent />
-      </DashboardProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <DashboardProvider>
+          <DashboardContent />
+        </DashboardProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

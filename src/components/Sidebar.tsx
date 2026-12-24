@@ -131,10 +131,10 @@ export const Sidebar: React.FC = () => {
             />
             {!collapsed && (
               <div className="min-w-0">
-                <span className="text-base font-black text-slate-900 tracking-tight block leading-none">
+                <span className="text-base font-black text-slate-900 dark:text-white tracking-tight block leading-none">
                   Alfa<span className="text-[#D71920]">midi</span>
                 </span>
-                <span className="text-[10px] font-bold text-[#005BAA] tracking-wider uppercase block mt-1">
+                <span className="text-[10px] font-bold text-[#005BAA] dark:text-blue-400 tracking-wider uppercase block mt-1">
                   RPM Monitoring
                 </span>
               </div>
@@ -202,8 +202,8 @@ export const Sidebar: React.FC = () => {
                           collapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3 py-2.5'
                         } rounded-xl text-xs transition-all cursor-pointer ${
                           isActive
-                            ? 'text-slate-900 bg-white font-bold shadow-xs border border-slate-200/70'
-                            : 'text-slate-500 font-medium hover:text-slate-900 hover:bg-white/70'
+                            ? 'text-slate-900 dark:text-white bg-white dark:bg-slate-800 font-bold shadow-xs border border-slate-200/70 dark:border-slate-700'
+                            : 'text-slate-500 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-800/60'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -287,7 +287,7 @@ export const Sidebar: React.FC = () => {
     <>
       {/* 1. Desktop Permanent / Collapsible Sidebar */}
       <aside
-        className={`hidden md:flex bg-[#F3F5F8] flex-col h-full border-r border-slate-200/70 select-none py-5 transition-all duration-200 shrink-0 ${
+        className={`hidden md:flex bg-[#F3F5F8] dark:bg-slate-950/70 flex-col h-full border-r border-slate-200/70 dark:border-slate-800 select-none py-5 transition-all duration-200 shrink-0 ${
           isCollapsed ? 'w-[78px] px-3' : 'w-[260px] px-4'
         }`}
       >
@@ -303,7 +303,7 @@ export const Sidebar: React.FC = () => {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-[#F3F5F8] flex flex-col h-full z-50 shadow-2xl py-5 px-4 select-none transform transition-transform duration-300 ease-in-out md:hidden ${
+        className={`fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-[#F3F5F8] dark:bg-slate-900 flex flex-col h-full z-50 shadow-2xl py-5 px-4 select-none transform transition-transform duration-300 ease-in-out md:hidden ${
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
