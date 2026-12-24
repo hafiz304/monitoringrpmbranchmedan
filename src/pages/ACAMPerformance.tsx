@@ -211,10 +211,10 @@ export const ACAMPerformance: React.FC = () => {
                   key={am.am}
                   className={`rounded-2xl border transition-all overflow-hidden ${
                     isFirst
-                      ? 'border-red-200 bg-gradient-to-r from-red-50/60 via-white to-amber-50/40 shadow-xs'
+                      ? 'border-red-200 dark:border-red-800/60 bg-gradient-to-r from-red-50/60 via-white to-amber-50/40 dark:from-red-950/55 dark:via-slate-800/95 dark:to-amber-950/40 shadow-xs'
                       : isExpanded
-                      ? 'border-blue-200 bg-blue-50/20'
-                      : 'border-slate-200/80 bg-white hover:border-slate-300'
+                      ? 'border-blue-200 dark:border-blue-800/60 bg-blue-50/20 dark:bg-blue-950/30'
+                      : 'border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-800/90 hover:border-slate-300 dark:hover:border-slate-600'
                   }`}
                 >
                   <button

@@ -88,8 +88,14 @@
 :where(html.dark) .hover\:bg-slate-50:hover,
 :where(html.dark) .hover\:bg-slate-50\/70:hover,
 :where(html.dark) .hover\:bg-slate-50\/80:hover,
-:where(html.dark) .hover\:bg-slate-100:hover {
-  background-color: rgba(51, 65, 85, 0.65);
+:where(html.dark) .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-50\/70:hover,
+html.dark .hover\:bg-slate-50\/80:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-white:hover,
+html.dark tbody tr:hover {
+  background-color: rgba(51, 65, 85, 0.72) !important;
 }
 
 /* Semantic Status Badges & Banners */
@@ -184,18 +190,28 @@
   color: #93c5fd;
 }
 
-/* Form Controls */
-:where(html.dark) input,
-:where(html.dark) select,
-:where(html.dark) textarea {
+/* Form Controls (including focus & browser autofill) */
+html.dark input,
+html.dark select,
+html.dark textarea,
+html.dark input:focus,
+html.dark select:focus,
+html.dark textarea:focus {
   color-scheme: dark;
-  background-color: #0f172a;
-  color: #f1f5f9;
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
   border-color: #334155;
 }
-:where(html.dark) input::placeholder,
-:where(html.dark) textarea::placeholder {
-  color: #64748b;
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b !important;
+}
+html.dark input:-webkit-autofill,
+html.dark input:-webkit-autofill:hover,
+html.dark input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f8fafc !important;
+  -webkit-box-shadow: 0 0 0px 1000px #0f172a inset !important;
+  transition: background-color 5000s ease-in-out 0s;
 }
 
 /* Recharts Dark Mode Contrast */
