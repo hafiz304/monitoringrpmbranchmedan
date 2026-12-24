@@ -26,11 +26,27 @@ export const SUGGESTED_NAMES = [
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const isPageReload = (): boolean => {
+  try {
+    const entries = performance.getEntriesByType?.('navigation') as PerformanceNavigationTiming[] | undefined;
+    if (entries && entries.length > 0) {
+      return entries[0].type === 'reload';
+    }
+    return (performance as unknown as { navigation?: { type?: number } }).navigation?.type === 1;
+  } catch {
+    return false;
+  }
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Always start unauthenticated on every page/link load so LoginPage is shown first
+  // Keep session on browser refresh (reload), but require LoginPage whenever a link is clicked/opened
   const [user, setUser] = useState<User | null>(() => {
     try {
       localStorage.removeItem('alfamidi_rpm_user_name');
+      if (isPageReload()) {
+        const saved = sessionStorage.getItem('alfamidi_rpm_session_user');
+        return saved ? JSON.parse(saved) : null;
+      }
       sessionStorage.removeItem('alfamidi_rpm_session_user');
       sessionStorage.removeItem('alfamidi_datamgmt_unlocked');
     } catch {
@@ -61,6 +77,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     setUser(newUser);
+    try {
+      sessionStorage.setItem('alfamidi_rpm_session_user', JSON.stringify(newUser));
+    } catch {
+      // Ignore storage errors
+    }
   };
 
   const logout = () => {
