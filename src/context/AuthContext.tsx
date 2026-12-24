@@ -29,7 +29,9 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => {
     try {
-      const saved = localStorage.getItem('alfamidi_rpm_user_name');
+      // Clear legacy localStorage session so opening the link always starts at LoginPage
+      localStorage.removeItem('alfamidi_rpm_user_name');
+      const saved = sessionStorage.getItem('alfamidi_rpm_session_user');
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
@@ -58,13 +60,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     setUser(newUser);
-    localStorage.setItem('alfamidi_rpm_user_name', JSON.stringify(newUser));
+    try {
+      sessionStorage.setItem('alfamidi_rpm_session_user', JSON.stringify(newUser));
+    } catch {
+      // Ignore storage errors
+    }
   };
 
   const logout = () => {
     setUser(null);
-    localStorage.removeItem('alfamidi_rpm_user_name');
     try {
+      localStorage.removeItem('alfamidi_rpm_user_name');
+      sessionStorage.removeItem('alfamidi_rpm_session_user');
       sessionStorage.removeItem('alfamidi_datamgmt_unlocked');
     } catch {
       // Ignore

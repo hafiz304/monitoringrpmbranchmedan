@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useMemo, useEffect, useCallback } from 'react';
 import { RPMData, FilterState, ActiveTab, StoreItem, ProductItem, DataVersionRecord, VersionManifest } from '../types';
+import { useAuth } from './AuthContext';
 import {
   getVersionHistoryUrl,
   getSaveVersionUrl,
@@ -114,6 +115,7 @@ const initialFilters: FilterState = {
 const DashboardContext = createContext<DashboardContextType | undefined>(undefined);
 
 export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isAuthenticated } = useAuth();
   const [data, setData] = useState<RPMData>(EMPTY_RPM_DATA);
   const [filters, setFilters] = useState<FilterState>(initialFilters);
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -127,15 +129,40 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [manifest, setManifest] = useState<VersionManifest | null>(null);
   const [isLoadingVersion, setIsLoadingVersion] = useState<boolean>(true);
 
-  // Data Management Security Lock State
-  const [isDataMgmtUnlocked, setIsDataMgmtUnlocked] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem('alfamidi_datamgmt_unlocked') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  // Data Management Security Lock State (starts locked; auto-locks on logout or page close)
+  const [isDataMgmtUnlocked, setIsDataMgmtUnlocked] = useState<boolean>(false);
   const [isDataMgmtModalOpen, setIsDataMgmtModalOpen] = useState<boolean>(false);
+
+  // Auto-lock Data Management whenever user logs out
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setIsDataMgmtUnlocked(false);
+      setIsDataMgmtModalOpen(false);
+      setActiveTab('overview');
+      try {
+        sessionStorage.removeItem('alfamidi_datamgmt_unlocked');
+      } catch {
+        // Ignore
+      }
+    }
+  }, [isAuthenticated]);
+
+  // Auto-lock Data Management when closing/leaving the dashboard
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      try {
+        sessionStorage.removeItem('alfamidi_datamgmt_unlocked');
+      } catch {
+        // Ignore
+      }
+    };
+    window.addEventListener('pagehide', handleBeforeUnload);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('pagehide', handleBeforeUnload);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, []);
 
   // Fetch Version History & Sync Active Dataset from Supabase, with lazy fallback
   const fetchVersionHistory = useCallback(async (): Promise<VersionManifest | null> => {
