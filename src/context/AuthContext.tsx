@@ -27,15 +27,16 @@ export const SUGGESTED_NAMES = [
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Always start unauthenticated on every page/link load so LoginPage is shown first
   const [user, setUser] = useState<User | null>(() => {
     try {
-      // Clear legacy localStorage session so opening the link always starts at LoginPage
       localStorage.removeItem('alfamidi_rpm_user_name');
-      const saved = sessionStorage.getItem('alfamidi_rpm_session_user');
-      return saved ? JSON.parse(saved) : null;
+      sessionStorage.removeItem('alfamidi_rpm_session_user');
+      sessionStorage.removeItem('alfamidi_datamgmt_unlocked');
     } catch {
-      return null;
+      // Ignore storage errors
     }
+    return null;
   });
 
   const loginWithName = (name: string, role = 'Retail Analyst') => {
@@ -60,11 +61,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     setUser(newUser);
-    try {
-      sessionStorage.setItem('alfamidi_rpm_session_user', JSON.stringify(newUser));
-    } catch {
-      // Ignore storage errors
-    }
   };
 
   const logout = () => {
