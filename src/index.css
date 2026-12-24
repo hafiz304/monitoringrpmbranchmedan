@@ -14,7 +14,10 @@
 }
 
 /* Global Dark Mode Surface & Typography Support (zero-specificity :where so dark:* utilities always override) */
-:where(html.dark) .bg-white {
+:where(html.dark) .bg-white,
+:where(html.dark) .bg-white\/90,
+:where(html.dark) .bg-white\/80,
+:where(html.dark) .bg-white\/70 {
   background-color: #1e293b;
 }
 :where(html.dark) .bg-\[\#F7F8FA\],
@@ -26,77 +29,200 @@
 :where(html.dark) .bg-slate-50,
 :where(html.dark) .bg-slate-50\/50,
 :where(html.dark) .bg-slate-50\/70,
-:where(html.dark) .bg-slate-50\/80 {
-  background-color: rgba(15, 23, 42, 0.72);
+:where(html.dark) .bg-slate-50\/80,
+:where(html.dark) .bg-slate-50\/90 {
+  background-color: rgba(15, 23, 42, 0.78);
 }
-:where(html.dark) .bg-slate-100 {
+:where(html.dark) .bg-slate-100,
+:where(html.dark) .bg-slate-100\/80 {
   background-color: #334155;
 }
 :where(html.dark) .bg-slate-200,
 :where(html.dark) .bg-slate-200\/60 {
   background-color: #475569;
 }
+
+/* Text Colors */
+:where(html.dark) .text-slate-950,
 :where(html.dark) .text-slate-900,
-:where(html.dark) .text-slate-800 {
-  color: #f1f5f9;
+:where(html.dark) .text-slate-800,
+:where(html.dark) .text-gray-900,
+:where(html.dark) .text-gray-800 {
+  color: #f8fafc;
 }
-:where(html.dark) .text-slate-700 {
+:where(html.dark) .text-slate-700,
+:where(html.dark) .text-gray-700 {
   color: #e2e8f0;
 }
-:where(html.dark) .text-slate-600 {
+:where(html.dark) .text-slate-600,
+:where(html.dark) .text-gray-600 {
   color: #cbd5e1;
 }
 :where(html.dark) .text-slate-500 {
   color: #94a3b8;
 }
+:where(html.dark) .text-slate-400 {
+  color: #94a3b8;
+}
+:where(html.dark) .text-\[\#005BAA\] {
+  color: #60a5fa;
+}
+:where(html.dark) .text-\[\#D71920\],
+:where(html.dark) .text-alfamidi-red {
+  color: #f87171;
+}
+
+/* Borders & Dividers */
+:where(html.dark) .border-slate-300,
 :where(html.dark) .border-slate-200,
+:where(html.dark) .border-slate-200\/60,
 :where(html.dark) .border-slate-200\/70,
 :where(html.dark) .border-slate-200\/80,
 :where(html.dark) .border-slate-100 {
   border-color: #334155;
 }
-:where(html.dark) .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+:where(html.dark) .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+:where(html.dark) .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
   border-color: #334155;
 }
 :where(html.dark) .hover\:bg-slate-50:hover,
 :where(html.dark) .hover\:bg-slate-50\/70:hover,
 :where(html.dark) .hover\:bg-slate-50\/80:hover,
 :where(html.dark) .hover\:bg-slate-100:hover {
-  background-color: rgba(51, 65, 85, 0.6);
+  background-color: rgba(51, 65, 85, 0.65);
 }
+
+/* Semantic Status Badges & Banners */
 :where(html.dark) .bg-emerald-50 {
-  background-color: rgba(6, 78, 59, 0.45);
+  background-color: rgba(6, 78, 59, 0.55);
 }
+:where(html.dark) .bg-emerald-100,
+:where(html.dark) .bg-emerald-100\/60 {
+  background-color: rgba(6, 95, 70, 0.65);
+}
+:where(html.dark) .border-emerald-200,
+:where(html.dark) .border-emerald-300 {
+  border-color: rgba(16, 185, 129, 0.4);
+}
+:where(html.dark) .text-emerald-600,
 :where(html.dark) .text-emerald-700,
-:where(html.dark) .text-emerald-800 {
+:where(html.dark) .text-emerald-800,
+:where(html.dark) .text-emerald-900,
+:where(html.dark) .text-emerald-950 {
   color: #6ee7b7;
 }
+
 :where(html.dark) .bg-rose-50,
-:where(html.dark) .bg-red-50 {
-  background-color: rgba(127, 29, 29, 0.45);
+:where(html.dark) .bg-rose-50\/50,
+:where(html.dark) .bg-red-50,
+:where(html.dark) .bg-red-50\/20 {
+  background-color: rgba(127, 29, 29, 0.5);
 }
+:where(html.dark) .bg-rose-100,
+:where(html.dark) .bg-red-100 {
+  background-color: rgba(153, 27, 27, 0.6);
+}
+:where(html.dark) .border-rose-200,
+:where(html.dark) .border-rose-300,
+:where(html.dark) .border-red-200,
+:where(html.dark) .border-red-200\/70,
+:where(html.dark) .border-red-300 {
+  border-color: rgba(244, 63, 94, 0.4);
+}
+:where(html.dark) .text-rose-600,
 :where(html.dark) .text-rose-700,
-:where(html.dark) .text-rose-800 {
+:where(html.dark) .text-rose-800,
+:where(html.dark) .text-rose-900,
+:where(html.dark) .text-rose-950,
+:where(html.dark) .text-red-600,
+:where(html.dark) .text-red-700,
+:where(html.dark) .text-red-800 {
   color: #fda4af;
 }
+
 :where(html.dark) .bg-amber-50,
-:where(html.dark) .bg-amber-50\/70 {
-  background-color: rgba(120, 53, 15, 0.45);
+:where(html.dark) .bg-amber-50\/70,
+:where(html.dark) .bg-amber-50\/90 {
+  background-color: rgba(120, 53, 15, 0.5);
 }
+:where(html.dark) .bg-amber-100 {
+  background-color: rgba(146, 64, 14, 0.6);
+}
+:where(html.dark) .border-amber-200,
+:where(html.dark) .border-amber-300 {
+  border-color: rgba(245, 158, 11, 0.4);
+}
+:where(html.dark) .text-amber-600,
 :where(html.dark) .text-amber-700,
 :where(html.dark) .text-amber-800,
 :where(html.dark) .text-amber-900,
 :where(html.dark) .text-amber-950 {
   color: #fcd34d;
 }
-:where(html.dark) .bg-blue-50 {
-  background-color: rgba(30, 58, 138, 0.45);
+
+:where(html.dark) .bg-blue-50,
+:where(html.dark) .bg-blue-50\/70,
+:where(html.dark) .bg-indigo-50 {
+  background-color: rgba(30, 58, 138, 0.5);
 }
+:where(html.dark) .bg-blue-100,
+:where(html.dark) .bg-blue-100\/80,
+:where(html.dark) .bg-indigo-100 {
+  background-color: rgba(30, 64, 175, 0.6);
+}
+:where(html.dark) .border-blue-200,
+:where(html.dark) .border-blue-300 {
+  border-color: rgba(59, 130, 246, 0.4);
+}
+:where(html.dark) .text-blue-600,
+:where(html.dark) .text-blue-700,
+:where(html.dark) .text-blue-800,
+:where(html.dark) .text-blue-900,
+:where(html.dark) .text-indigo-700,
+:where(html.dark) .text-indigo-800,
+:where(html.dark) .text-indigo-900 {
+  color: #93c5fd;
+}
+
+/* Form Controls */
 :where(html.dark) input,
 :where(html.dark) select,
 :where(html.dark) textarea {
   color-scheme: dark;
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: #334155;
 }
+:where(html.dark) input::placeholder,
+:where(html.dark) textarea::placeholder {
+  color: #64748b;
+}
+
+/* Recharts Dark Mode Contrast */
+html.dark .recharts-cartesian-axis-tick-value,
+html.dark .recharts-text {
+  fill: #cbd5e1 !important;
+}
+html.dark .recharts-legend-item-text {
+  color: #e2e8f0 !important;
+}
+html.dark .recharts-cartesian-grid line {
+  stroke: #334155 !important;
+}
+html.dark .recharts-default-tooltip {
+  background-color: #1e293b !important;
+  border: 1px solid #475569 !important;
+  border-radius: 10px !important;
+  color: #f8fafc !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45) !important;
+}
+html.dark .recharts-tooltip-label,
+html.dark .recharts-tooltip-item,
+html.dark .recharts-tooltip-item-name,
+html.dark .recharts-tooltip-item-value {
+  color: #f8fafc !important;
+}
+
 html.dark ::-webkit-scrollbar-thumb {
   background: #475569;
 }
