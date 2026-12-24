@@ -29,11 +29,19 @@ import {
 } from 'recharts';
 
 export const DashboardOverview: React.FC = () => {
-  const { data, setSelectedBrand, setSelectedStore, setActiveTab, isLoadingVersion } = useDashboard();
+  const {
+    data,
+    setSelectedBrand,
+    setSelectedStore,
+    setActiveTab,
+    isLoadingVersion,
+    activeKpiCard,
+    setActiveKpiCard,
+    activeExport,
+    setActiveExport,
+  } = useDashboard();
   const { isDark } = useTheme();
   const [brandFilterTab, setBrandFilterTab] = useState<'all' | 'above' | 'below'>('all');
-  const [activeKpiCard, setActiveKpiCard] = useState<'sales' | 'qty' | 'struk' | 'tf'>('sales');
-  const [activeExport, setActiveExport] = useState<'pdf' | 'excel'>('pdf');
 
   // Aggregates from actual active dataset
   const brands = Object.values(data.resume_brands);
@@ -200,11 +208,8 @@ export const DashboardOverview: React.FC = () => {
             <div
               key={card.id}
               onClick={() => {
-                if (isActive) {
-                  setActiveTab(card.targetTab);
-                } else {
-                  setActiveKpiCard(card.id);
-                }
+                setActiveKpiCard(card.id);
+                setActiveTab(card.targetTab);
               }}
               className={`rounded-3xl p-5 flex flex-col justify-between cursor-pointer transition-all ${
                 isActive

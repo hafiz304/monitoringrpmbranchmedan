@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DashboardProvider, useDashboard } from './context/DashboardContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -51,6 +51,32 @@ const PageFallback: React.FC = () => (
 const DashboardContent: React.FC = () => {
   const { activeTab } = useDashboard();
   const { isAuthenticated } = useAuth();
+
+  // Preload lazy page chunks in the background so tab switching is instantaneous
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const preload = () => {
+      void import('./pages/SalesPerformance');
+      void import('./pages/ProductPerformance');
+      void import('./pages/StorePerformance');
+      void import('./pages/TimeFactorMonitoring');
+      void import('./pages/BrandPerformance');
+      void import('./pages/ACAMPerformance');
+      void import('./pages/StockMonitoring');
+      void import('./pages/ActionableInsights');
+      void import('./pages/DataManagement');
+    };
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(preload, { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(preload, 300);
+    return () => clearTimeout(timer);
+  }, [isAuthenticated]);
 
   if (!isAuthenticated) {
     return <LoginPage />;

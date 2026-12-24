@@ -55,10 +55,17 @@ const EMPTY_RPM_DATA: RPMData = {
 
 export const DATA_MGMT_PASSWORD = '0215026476';
 
+export type KpiCardId = 'sales' | 'qty' | 'struk' | 'tf';
+export type ExportMode = 'pdf' | 'excel';
+
 interface DashboardContextType {
   data: RPMData;
   filters: FilterState;
   activeTab: ActiveTab;
+  activeKpiCard: KpiCardId;
+  setActiveKpiCard: React.Dispatch<React.SetStateAction<KpiCardId>>;
+  activeExport: ExportMode;
+  setActiveExport: React.Dispatch<React.SetStateAction<ExportMode>>;
   selectedStore: StoreItem | null;
   selectedBrand: string | null;
   isMobileMenuOpen: boolean;
@@ -110,6 +117,8 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [data, setData] = useState<RPMData>(EMPTY_RPM_DATA);
   const [filters, setFilters] = useState<FilterState>(initialFilters);
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [activeKpiCard, setActiveKpiCard] = useState<KpiCardId>('sales');
+  const [activeExport, setActiveExport] = useState<ExportMode>('pdf');
   const [selectedStore, setSelectedStore] = useState<StoreItem | null>(null);
   const [selectedBrand, setSelectedBrand] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
@@ -432,6 +441,10 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       data,
       filters,
       activeTab,
+      activeKpiCard,
+      setActiveKpiCard,
+      activeExport,
+      setActiveExport,
       selectedStore,
       selectedBrand,
       isMobileMenuOpen,
@@ -463,6 +476,8 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       data,
       filters,
       activeTab,
+      activeKpiCard,
+      activeExport,
       selectedStore,
       selectedBrand,
       isMobileMenuOpen,
